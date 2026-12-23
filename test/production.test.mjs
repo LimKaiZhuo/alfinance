@@ -39,7 +39,7 @@ test('Independent simulated IDs and wrong emails denied before any storage acros
        {...owner,'oai-authenticated-user-email':'other@example.invalid'},
        {'oai-authenticated-user-id':id},{'oai-authenticated-user-email':email}]) {
     for(const path of [...oldPaths,'/','/personal.html','/personal.js','/snapshot.mjs','/style.css','/seal.svg',
-      '/wash.svg','/birds.svg','/api/personal','/api/personal/check','/api/personal/import','/api/personal/undo']) {
+      '/wash.svg','/birds.svg','/api/personal','/verify-owner','/evidence.js','/api/personal/evidence','/api/personal/check','/api/personal/import','/api/personal/undo']) {
       for(const method of ['GET','POST']) {
         const res=await invoke(env,path,headers,method)
         assert.equal(res.status,403)

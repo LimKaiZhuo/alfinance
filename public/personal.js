@@ -65,8 +65,30 @@ function summary(packet,parent=main,holdingsOnly=false) {
   if (!holdingsOnly) for (const r of packet.rows)
     line(account.get(r.alias),r.date+' · '+r.category+' · '+r.status+' · '+r.id.slice(0,8),cents(r.amount))
   if (!packet.positionTotals.length) element(parent,'p','No published holdings in this snapshot.')
-  if (!packet.positionTotals.some(t=>t.broker==='Tiger'))
+  if (!packet.tiger && !packet.positionTotals.some(t=>t.broker==='Tiger'))
     element(parent,'p','Tiger unavailable · No finalized release in this snapshot.')
+  if(packet.tiger) {
+    const t=packet.tiger, card=element(parent,'section')
+    element(card,'h2','Tiger · '+t.currency)
+    element(card,'p','Monthly PDF statement · '+t.start+' to '+t.date)
+    element(card,'p','Statement observation only. No finalized KZ release.')
+    line(card,'Reported NAV',t.nav)
+    line(card,'Stock subtotal',t.stock)
+    line(card,'Converted cash',t.convertedCash)
+    const minor=s=>BigInt(s.replace('.',''))
+    const format=n=>(n<0n?'-':'')+(n<0n?-n:n)/100n+'.'+String((n<0n?-n:n)%100n).padStart(2,'0')
+    const stock=t.positions.reduce((a,p)=>a+minor(p.value),0n)
+    line(card,'Printed rows minus stock subtotal',format(stock-minor(t.stock)))
+    line(card,'Printed stock and cash minus NAV',format(minor(t.stock)+minor(t.convertedCash)-minor(t.nav)))
+    element(card,'p','The broker rounds each displayed amount separately. Totals were checked using unrounded products.')
+    for(const c of t.cash){
+      line(card,'Cash · '+c.currency,c.balance)
+      if(c.currency!==t.currency) element(card,'p','1 '+c.currency+' = '+c.rate+' '+t.currency+' · '+c.rateDate)
+    }
+    const detail=element(card,'details')
+    element(detail,'summary',t.positions.length+' statement positions')
+    for(const p of t.positions) line(detail,p.instrument+' · '+p.units+' units × '+p.close,p.value)
+  }
   for (const t of packet.positionTotals) {
     const card=element(parent,'section')
     element(card,'h2',t.broker+' · '+t.currency)
@@ -105,7 +127,7 @@ function summary(packet,parent=main,holdingsOnly=false) {
   }
 }
 
-function entries(parent,packet,review,checked) {
+function entries(parent,packet,review,checked,attachment) {
   const card=element(parent,'section')
   element(card,'h2',review?'Review source decisions':'Ledger entries')
   if (review) element(card,'p','Check each row against your source. Checkmarks last until reload. Imported categories and review codes stay unchanged.')
@@ -141,6 +163,7 @@ function entries(parent,packet,review,checked) {
       label()
       element(item,'small','Full row ID')
       element(item,'code',r.id)
+      if (attachment) control(item,'Attachments',()=>attachment(r))
       if (review) {
         const toggle=control(item,checked.has(r.id)?'Undo check':'Mark checked',()=>{
           if (checked.has(r.id)) checked.delete(r.id)
@@ -156,7 +179,14 @@ function entries(parent,packet,review,checked) {
   render()
 }
 
-function workspace(packet,digest) {
+function workspace(packet,digest,manualEvidence) {
+  const attachment=manualEvidence ? async row=>{
+    try {
+      const {attach}=await import('./evidence.js')
+      if(tabs.isConnected && !document.hidden)
+        await attach({element,control,main,api,lock,selecting:x=>{selecting=x}},row,digest)
+    } catch {lock('Attachments unavailable. Reload to check access.')}
+  } : null
   const tabs=element(main,'div','','tabs')
   tabs.setAttribute('role','group')
   tabs.setAttribute('aria-label','Ledger sections')
@@ -164,7 +194,7 @@ function workspace(packet,digest) {
   const checked=new Set()
   const pages={
     Home:()=>summary(packet,view),
-    Ledger:()=>entries(view,packet,false,checked),
+    Ledger:()=>entries(view,packet,false,checked,attachment),
     Review:()=>entries(view,packet,true,checked),
     Holdings:()=>summary(packet,view,true),
     Backup:()=>{
@@ -221,12 +251,12 @@ function workspace(packet,digest) {
 }
 async function start(expected) {
   const opened=epoch
-  const {packet,digest,ready}=await api()
+  const {packet,digest,ready,manualEvidence}=await api()
   if (packet) {
     if (await checksum(inspectPacket(packet))!==digest || (expected && expected!==digest) || opened!==epoch) throw Error()
     main.replaceChildren()
     status.textContent='Verified snapshot · As of '+packet.asOf+' · '+packet.rows.length+' entries'
-    workspace(packet,digest)
+    workspace(packet,digest,manualEvidence)
     return
   }
   if (!ready || expected) {

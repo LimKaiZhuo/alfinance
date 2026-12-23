@@ -3,12 +3,12 @@ import { readFileSync, writeFileSync, mkdirSync, cpSync, existsSync } from 'node
 const read = path => readFileSync(path, 'utf8')
 const media = {html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'}
 const assets = {}
-for (const name of ['index.html','personal.html','personal.js','style.css','wash.svg','birds.svg','seal.svg']) {
+for (const name of ['index.html','personal.html','personal.js','evidence.js','style.css','wash.svg','birds.svg','seal.svg']) {
   assets[name==='index.html'?'/':'/'+name] = [read('public/'+name),media[name.split('.').pop()]]
 }
 assets['/snapshot.mjs']=[read('src/snapshot.mjs'),'text/javascript']
 mkdirSync('dist/server',{recursive:true})
-const source = [read('src/snapshot.mjs'),read('worker/personal.mjs'),read('worker/handler.mjs')]
+const source = [read('src/snapshot.mjs'),read('worker/personal.mjs'),read('worker/evidence.mjs'),read('worker/handler.mjs')]
   .map(s=>s.replace(/^export (const|function) /gm, '$1 ')).join('\n')
 writeFileSync('dist/server/index.js',
   'const assets = '+JSON.stringify(assets)+';\n'+source)

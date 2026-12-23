@@ -1,9 +1,9 @@
 const headers = {
   'Cache-Control':'private, no-store',
   'X-Content-Type-Options':'nosniff',
-  'Referrer-Policy':'no-referrer',
+  'Referrer-Policy':'same-origin',
   'Cross-Origin-Resource-Policy':'same-origin',
-  'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+  'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 }
 function send(status, body, type='application/json') {
   return new Response(typeof body==='object' && !(body instanceof ArrayBuffer) ? JSON.stringify(body):body,
@@ -25,10 +25,20 @@ async function handle(req,env) {
   if (!user || !email || !env.PILOT_OWNER || email!==env.PILOT_OWNER) return denied()
   const {origin,pathname:path,search} = new URL(req.url)
   const read = req.method==='GET'
-  // Without a verified pin, never touch storage or serve application scripts.
+  // Without a verified pin, only allow the explicit identity check to write a one-way ID hash.
   if (!env.PILOT_OWNER_ID_HASH) {
     if (env.FICTIONAL_PILOT!=='owner-only' || env.APPROVED_SNAPSHOT_SHA256) return denied()
     if (path.startsWith('/api/personal')) return denied()
+    if (path==='/verify-owner' && req.method==='POST' && !search) {
+      if (req.headers.get('origin')!==origin || req.headers.get('sec-fetch-site')!=='same-origin' ||
+          req.headers.get('content-type')!=='application/x-www-form-urlencoded' ||
+          req.headers.get('content-length')!=='12' || await req.text()!=='verify=owner') return denied()
+      // Never establish an identity pin here. Compare privately with prior
+      // confirmed activity and the owner policy before configuring the pin.
+      await env.DB.prepare('INSERT INTO owner_checks(owner_hash,checked_at) VALUES(?,?) ON CONFLICT(owner_hash) DO UPDATE SET checked_at=excluded.checked_at')
+        .bind(await sha(encode('pilot-v1/'+user)),new Date().toISOString()).run()
+      return send(200,assets['/'][0].replace('Awaiting real-data import','Owner check recorded').replace(/<form .*?<\/form>/s,'<p>Import remains locked until the checks are complete.</p>'),'text/html')
+    }
     if (!read || search) return missing()
     if (path==='/' || path==='/personal.html') return send(200,...assets['/'])
     if (['/style.css','/seal.svg','/wash.svg','/birds.svg'].includes(path)) return send(200,...assets[path])
@@ -38,6 +48,7 @@ async function handle(req,env) {
   if (owner!==env.PILOT_OWNER_ID_HASH) return denied()
   if (search) return missing()
   if (read && path==='/') return send(200,...assets['/personal.html'])
+  if (path==='/api/personal/evidence') return evidence(req,env,owner,origin)
   if (path==='/api/personal'||path.startsWith('/api/personal/')) return personal(req,env,owner,path,origin)
   if (read && Object.hasOwn(assets,path)) return send(200,...assets[path])
   return missing()

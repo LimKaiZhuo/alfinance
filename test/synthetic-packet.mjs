@@ -34,3 +34,14 @@ export function roundedPacket(){
   t.reconciliation={scale:2,calculated:'8.75135',difference:'0.00135'}
   return packet
 }
+
+export function statementPacket(){
+  const packet=roundedPacket()
+  packet.schema=5
+  packet.tiger={source:'Tiger monthly PDF',start:'2025-12-01',date:'2025-12-31',currency:'USD',
+    positions:[{instrument:'T001',units:'2',close:'1.002',value:'2.00'},
+      {instrument:'T002',units:'0.001',close:'4',value:'0.00'}],
+    units:'2.001',stock:'2.01',cash:[{currency:'SGD',balance:'1',rate:'0.746',rateDate:'2025-12-31'}],
+    convertedCash:'0.75',nav:'2.75'}
+  return packet
+}

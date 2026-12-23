@@ -34,6 +34,11 @@
     <section>
       <h2>Import status</h2>
       <p>Import is locked while access and source checks are pending. Keep statements and receipts on your device.</p>
+      <form action="/verify-owner" method="post">
+        <p>Confirm this signed-in account for the private ledger. This records a one-way identifier and the time. No records or images are uploaded.</p>
+        <button class="primary" name="verify" value="owner">Verify owner account</button>
+      </form>
+      <p>Image attachments are locked. Google Drive uploads are manual.</p>
       <a class="text" href="/">Refresh status <span aria-hidden="true">↻</span></a>
     </section>
   </main>

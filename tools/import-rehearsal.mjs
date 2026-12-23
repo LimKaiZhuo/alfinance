@@ -3,15 +3,15 @@ import {Miniflare} from 'miniflare'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {syntheticPacket,mixedPacket,roundedPacket} from '../test/synthetic-packet.mjs'
+import {syntheticPacket,mixedPacket,roundedPacket,statementPacket} from '../test/synthetic-packet.mjs'
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
-const sample=process.argv.includes("--rounded")?roundedPacket:process.argv.includes('--mixed')?mixedPacket:syntheticPacket
+const sample=process.argv.includes('--statement')?statementPacket:process.argv.includes("--rounded")?roundedPacket:process.argv.includes('--mixed')?mixedPacket:syntheticPacket
 const text=JSON.stringify(sample())
 const digest=hash(text)
 const email='owner@example.invalid', id='synthetic-id'
 const mf=new Miniflare({modules:true,script:readFileSync('dist/server/index.js','utf8'),
   compatibilityDate:'2025-10-01',d1Databases:['DB'],r2Buckets:['BUCKET'],
-  bindings:{PILOT_OWNER:email,PILOT_OWNER_ID_HASH:hash('pilot-v1/'+id),APPROVED_SNAPSHOT_SHA256:digest}})
+  bindings:{EVIDENCE_MODE:'manual',PILOT_OWNER:email,PILOT_OWNER_ID_HASH:hash('pilot-v1/'+id),APPROVED_SNAPSHOT_SHA256:digest}})
 const origin='https://example.invalid'
 const credentials={'oai-authenticated-user-email':email,'oai-authenticated-user-id':id}
 const get=(path='/api/personal',auth=credentials)=>mf.dispatchFetch(origin+path,{headers:auth})
@@ -20,7 +20,7 @@ const post=(action,body,extra={})=>mf.dispatchFetch(origin+'/api/personal/'+acti
     'x-snapshot-digest':digest,...extra}})
 try {
   const db=await mf.getD1Database('DB')
-  for (const file of ['0000_pilot','0001_personal']) {
+  for (const file of ['0000_pilot','0001_personal','0002_evidence']) {
     const migration=readFileSync('drizzle/'+file+'.sql','utf8')
     for (const sql of migration.split('--> statement-breakpoint')) await db.prepare(sql.trim()).run()
   }
@@ -56,7 +56,25 @@ try {
   assert.equal(await (await get('/')).text(),landing)
   assert.equal((await get('/api/state')).status,404)
   assert.equal((await get('/api/personal',{...credentials,'oai-authenticated-user-id':'other'})).status,403)
+  const path='/api/personal/evidence'
+  const link={date:original[0].date,extension:'png',file:'F'.repeat(32),hash:'c'.repeat(64),kind:'Receipt',row:original[1].id,snapshot:digest}
+  const attach=(changes={},headers={})=>post('evidence',JSON.stringify({...link,...changes}),headers)
+  assert.equal((await get(path,{})).status,403)
+  assert.equal((await attach({},{'oai-authenticated-user-id':'other'})).status,403)
+  assert.equal((await attach({},{origin:'https://other.invalid'})).status,403)
+  for(const invalid of [{memo:'no'},{extension:'svg'},{date:'2025-02-29'},{file:'https://example.invalid/'},{image:'x'.repeat(640)}])
+    assert.equal((await attach(invalid)).status,400)
+  assert.equal((await attach({row:'a'.repeat(64)})).status,409)
+  const saved=await Promise.all([attach(),attach()])
+  assert.deepEqual(saved.map(r=>r.status),[200,200])
+  assert.equal((await Promise.all(saved.map(r=>r.json()))).filter(x=>x.duplicate).length,1)
+  for (const conflict of [{row:original[0].id},{file:'Q'.repeat(32)},{hash:'b'.repeat(64)}])
+    assert.equal((await attach(conflict)).status,409)
+  assert.deepEqual((await (await get(path)).json()).links,[link])
+  assert.deepEqual((await (await get()).json()).packet.rows,original)
   assert.equal((await post('undo',null)).status,200)
+  assert.deepEqual((await (await get(path)).json()).links,[])
+  assert.equal((await attach()).status,409)
   assert.equal((await (await get()).json()).packet,null)
   assert.equal(await (await get('/')).text(),landing)
   assert.equal((await post('check',null)).status,409)

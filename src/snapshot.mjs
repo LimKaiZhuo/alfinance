@@ -18,8 +18,8 @@ export function inspectPacket(packet) {
     const [whole,fraction='']=s.replace('-','').split('.')
     return BigInt(whole+fraction.padEnd(12,'0'))*(s.startsWith('-')?-1n:1n)
   }
-  exact(packet,'schema asOf accounts rows positions positionTotals')
-  requireOK([2,3,4].includes(packet.schema) && date(packet.asOf))
+  exact(packet,'schema asOf accounts rows positions positionTotals'+(packet.schema===5?' tiger':''))
+  requireOK([2,3,4,5].includes(packet.schema) && date(packet.asOf))
   for (const list of [packet.accounts,packet.rows,packet.positions,packet.positionTotals])
     requireOK(Array.isArray(list))
   requireOK(packet.accounts.length>0 && packet.accounts.length<=99)
@@ -86,7 +86,7 @@ export function inspectPacket(packet) {
   requireOK(packet.schema===2 || packet.positionTotals.length>0)
   // Schema 4 is limited to one verified IBKR release. Its exact source
   // reconciliation is checked offline before approving the whole packet hash.
-  const precision=packet.schema===4
+  const precision=packet.schema>=4
   requireOK(!precision || packet.positionTotals.length===1)
   for (const target of packet.positionTotals) {
     if (packet.schema>=3) {
@@ -148,6 +148,50 @@ export function inspectPacket(packet) {
     totals.delete(key)
   }
   requireOK(!totals.size)
+  // A statement observation has no release flag and never participates in
+  // IBKR reconciliation. Verify only the observed unit-multiplier layout.
+  if (packet.schema===5) {
+    const t=packet.tiger
+    exact(t,'source start date currency positions units stock cash convertedCash nav')
+    requireOK(t.source==='Tiger monthly PDF' && date(t.start) && date(t.date) &&
+      t.start.slice(8)==='01' && t.start.slice(0,7)===t.date.slice(0,7) &&
+      new Date(Date.parse(t.date)+86400000).getUTCDate()===1 && t.date<=packet.asOf)
+    const allowed=['SGD','USD','HKD','GBP','EUR']
+    requireOK(allowed.includes(t.currency) && Array.isArray(t.positions) && t.positions.length>0 &&
+      Array.isArray(t.cash) && t.cash.length>0 && t.cash.length<=allowed.length)
+    const scale=10n**12n
+    // Printed precision is part of the statement. Reject exact midpoint
+    // ties until the broker's rounding rule is independently established.
+    function printed(product,amount) {
+      const n=decimal(amount),places=(amount.split('.')[1]||'').length
+      requireOK(places===2 && product>=0n && n>=0n)
+      const delta=product-n*scale
+      requireOK((delta<0n?-delta:delta)*2n < 10n**BigInt(24-places))
+    }
+    const aliases=new Set(), currencies=new Set()
+    let units=0n,stock=0n,cash=0n
+    for(const p of t.positions) {
+      exact(p,'instrument units close value')
+      const quantity=decimal(p.units), price=decimal(p.close)
+      requireOK(match(p.instrument,/^T[0-9]{3}$/) && !aliases.has(p.instrument) && quantity>0n && price>0n)
+      aliases.add(p.instrument)
+      units+=quantity
+      stock+=quantity*price
+      printed(quantity*price,p.value)
+    }
+    requireOK(decimal(t.units)===units)
+    for(const c of t.cash) {
+      exact(c,'currency balance rate rateDate')
+      const amount=decimal(c.balance),rate=decimal(c.rate)
+      requireOK(allowed.includes(c.currency) && !currencies.has(c.currency) && c.rateDate===t.date &&
+        rate>0n && amount>=0n && (c.currency!==t.currency || rate===scale))
+      currencies.add(c.currency)
+      cash+=amount*rate
+    }
+    printed(stock,t.stock)
+    printed(cash,t.convertedCash)
+    printed(stock+cash,t.nav)
+  }
   const text=JSON.stringify(packet)
   requireOK(text.length<=maxPacket)
   return text

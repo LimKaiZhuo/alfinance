@@ -18,7 +18,7 @@ async function personal(req,env,owner,path,origin) {
     if (await sha(encode(text))!==row.digest) throw Error('Snapshot mismatch')
     const packet=JSON.parse(text)
     if (inspectPacket(packet)!==text) throw Error('Snapshot mismatch')
-    return send(200,{packet,digest:row.digest})
+    return send(200,{packet,digest:row.digest,manualEvidence:env.EVIDENCE_MODE==='manual'})
   }
   if (req.method!=='POST'|| !['/api/personal/import','/api/personal/undo','/api/personal/check'].includes(path))
     return missing()
