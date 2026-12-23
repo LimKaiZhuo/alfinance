@@ -101,6 +101,16 @@ def server(db,key):
     srv.db=db;srv.key=key
     return srv
 
+def replica_inputs(folder):
+    """Read owner-supplied pins only from the local private store."""
+    pins=folder/'pins.private.json'
+    missing=[name for name in ('v10.private.sqlite','pins.private.json') if not (folder/name).is_file()]
+    require(not missing,'missing private inputs: '+', '.join(missing))
+    meta=pins.lstat()
+    require(not pins.is_symlink() and meta.st_nlink==1 and meta.st_uid==os.getuid()
+            and not meta.st_mode & 0o077 and meta.st_size<=65536,'private pins file required')
+    return json_safe(pins.read_bytes())
+
 def main():
     os.umask(0o077)
     ap=argparse.ArgumentParser()
@@ -137,7 +147,7 @@ def main():
             require(all(p.suffix.lower() in ('.txt','.pdf') and p.stat().st_size<=16_000_000 for p in args.files),'statement files')
             result=run_import(db,key,[(p.name,p.read_bytes()) for p in args.files])
         elif op=='replica-check':
-            result=replica_check(db,args.store,json_safe((args.store/'pins.private.json').read_bytes()))
+            result=replica_check(db,args.store,replica_inputs(args.store))
         elif op=='recap':
             require(not sys.stdout.isatty(),'use only an owner-private agent pipe')
             result=recap(db,args.day)

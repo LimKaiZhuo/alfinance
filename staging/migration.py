@@ -54,9 +54,27 @@ def preflight(db,raw,pin,aliases):
             comparisons['missing_in_statement' if covered else 'history_uncovered']+=count
     incomplete=sum(not spans or min(spans)[0]>accounts[alias]['coverageStart'] or
                    max(end for _,end in spans)<accounts[alias]['coverageEnd'] for alias,spans in periods.items())
-    return dict(historicalRows=len(packet['rows']),positions=len(packet['positions'])+len(packet.get('tiger',{}).get('positions',[])),
+    # Cards have no corresponding v10 deposit alias. Keep the original aggregate
+    # counts for compatibility, but never tell the owner to map a card as a deposit.
+    deposits={s['account'] for s in statements if s['kind']=='deposit'}
+    issues=checks(db)
+    mapped_ids={s['id'] for s in statements if s['account'] in aliases}
+    holds=[]
+    if deposits-set(aliases) or set(accounts)-set(aliases.values()):
+        holds.append('deposit_mapping_incomplete')
+    if incomplete or comparisons['history_uncovered']:
+        holds.append('history_coverage_incomplete')
+    if any(sid in mapped_ids for sid,_ in issues):
+        holds.append('deposit_cycle_warning')
+    for reason in ('opening_mismatch','closing_mismatch','missing_in_statement','disputed'):
+        if comparisons[reason]:holds.append(reason)
+    comparison=dict(unmappedDeposits=len(deposits-set(aliases)),
+                    historicalAliasesWithoutDeposit=len(set(accounts)-set(aliases.values())),
+                    separateCardAccounts=len({s['account'] for s in statements if s['kind']=='card'}),
+                    holds=holds,scope='deposit_overlap_only')
+    return dict(depositComparison=comparison,historicalRows=len(packet['rows']),positions=len(packet['positions'])+len(packet.get('tiger',{}).get('positions',[])),
                 incompleteHistoryBounds=incomplete,
-                unchanged=True if stored else None,coverageWarnings=len(checks(db)),unmappedAccounts=len(staged-set(aliases)),
+                unchanged=True if stored else None,coverageWarnings=len(issues),unmappedAccounts=len(staged-set(aliases)),
                 counts=dict(comparisons),liveWrite=False)
 
 def backup(db,folder,output):

@@ -53,3 +53,59 @@ class AppTests(unittest.TestCase):
             payload=[base64.b64encode(doc.tobytes()).decode()]
         self.assertEqual(dispatch(self.db,self.key,'/statements',payload)['postings'],2)
         self.assertEqual(dispatch(self.db,self.key,'/statements',payload)['duplicate'],1)
+    def test_replica_input_guard(self):
+        folder=Path(self.temp.name)
+        with self.assertRaisesRegex(Check,'missing private inputs'):replica_inputs(folder)
+        (folder/'v10.private.sqlite').touch()
+        pins=folder/'pins.private.json'
+        pins.write_bytes(b'{}')
+        pins.chmod(0o644)
+        with self.assertRaises(Check):replica_inputs(folder)
+        pins.chmod(0o600)
+        self.assertEqual(replica_inputs(folder),{})
+        pins.unlink()
+        pins.symlink_to(folder/'v10.private.sqlite')
+        with self.assertRaises(Check):replica_inputs(folder)
+
+    def test_private_stdin_retries_and_conflict_rollback(self):
+        import subprocess
+        def deliver(items):
+            return subprocess.run([sys.executable,str(ROOT/'app.py'),'--store',self.temp.name,'evidence','-'],
+                                  input=encode(items).encode(),capture_output=True,timeout=10)
+        alert=dict(type='alert',id='synthetic-event',bank='DBS',merchant='Private Test Name',
+                   date='2000-03-10',currency='SGD',total=1000,confidence='supported')
+        first=deliver([alert])
+        self.assertEqual(first.returncode,0)
+        self.assertEqual(json.loads(first.stdout),{'evidence':1})
+        self.assertEqual(first.stderr,b'')
+        self.assertEqual(json.loads(deliver([alert]).stdout),{'evidence':0})
+        failure=deliver([dict(alert,id='synthetic-other'),dict(alert,total=999)])
+        self.assertNotEqual(failure.returncode,0)
+        self.assertNotIn(b'Private Test Name',failure.stdout+failure.stderr)
+        self.assertNotIn(b'synthetic-event',failure.stdout+failure.stderr)
+        self.assertEqual(len(recap(self.db,alert['date'])['unmatched']),1)
+        self.assertEqual(state(self.db)['rows'],[])
+
+    def test_receipt_delivery_before_and_after_posting(self):
+        import subprocess
+        raw=statement().replace('Shop 10.00 90.00','Test Cafe 10.00 90.00')
+        receipt=dict(type='receipt',id='synthetic-proof',merchant='Test Cafe',bank='DBS',
+                     date='2000-03-10',currency='SGD',total=1000,confidence='supported',
+                     items=[dict(category='Dining',amount=1000)])
+        for first in (True,False):
+            with tempfile.TemporaryDirectory() as store:
+                db,k=connect(store)
+                try:
+                    def upload():
+                        run_import(db,k,[('statement.txt',raw.encode())])
+                    if first:upload()
+                    for i in (1,0):
+                        r=subprocess.run([sys.executable,str(ROOT/'app.py'),'--store',store,'evidence','-'],
+                                         input=encode([receipt]).encode(),capture_output=True,timeout=10,check=True)
+                        self.assertEqual(json.loads(r.stdout),{'evidence':i})
+                    if not first:upload()
+                    final=state(db)
+                    self.assertEqual(len(final['rows']),2)
+                    self.assertEqual(final['unmatched'],[])
+                    self.assertEqual([v['spend'] for v in final['rows'] if v['category']=='Dining'],[1000])
+                finally:db.close()

@@ -83,6 +83,11 @@ class History(unittest.TestCase):
         with self.assertRaises(Check):check({'k':'A01','other':'A01'})
         result=check({'k':'A01'})
         self.assertEqual(result['unmappedAccounts'],1)
+        comparison=result['depositComparison']
+        self.assertEqual(comparison['separateCardAccounts'],1)
+        self.assertEqual(comparison['unmappedDeposits'],0)
+        self.assertEqual(comparison['holds'],['opening_mismatch','closing_mismatch','missing_in_statement'])
+        self.assertIn('deposit_mapping_incomplete',check({})['depositComparison']['holds'])
         self.assertEqual(result['counts'],dict(overlap_candidates=1,missing_in_statement=1,
             unmapped=1,opening_mismatch=1,closing_mismatch=1))
         self.assertEqual(result['incompleteHistoryBounds'],0)
@@ -124,3 +129,18 @@ class History(unittest.TestCase):
         self.assertTrue(preflight(restored,raw,pin,{})['unchanged'])
         self.assertEqual(before,overview(restored))
         self.assertEqual(reports(self.db),reports(restored))
+
+    def test_matched_deposit_and_separate_card(self):
+        from store import ingest
+        rows=[dict(description='Synthetic',ref='',signals=[],date=x['date'],amount=x['amount'],id=str(i))
+              for i,x in enumerate(json.loads(self.raw)['rows'])]
+        deposit=dict(id='s',account='d',bank='UOB',kind='deposit',currency='SGD',opening=20,
+                     closing=18,start='2026-01-01',end='2026-01-03',rows=rows)
+        card=dict(deposit,id='c',account='other',kind='card',rows=[],closing=20)
+        ingest(self.db,self.key,[deposit,card])
+        summary=preflight(self.db,self.raw,self.pin,{'d':'A01'})
+        self.assertEqual(summary['depositComparison']['holds'],[])
+        self.assertEqual(summary['depositComparison']['separateCardAccounts'],1)
+        self.assertIsNone(summary['unchanged'])
+        self.assertFalse(summary['liveWrite'])
+        self.assertEqual(summary['counts']['overlap_candidates'],2)
