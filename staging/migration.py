@@ -59,3 +59,30 @@ def backup(db,folder,output):
             counts[name]=len(source)
         return counts
     finally:restored.close()
+
+def replica_check(db,folder,manifest):
+    """Check a consistent, private SQLite export. Never issue writes to the v10 copy."""
+    import re
+    require(set(manifest)=={'owner','digest','aliases'} and all(
+        re.fullmatch('[a-f0-9]{64}',manifest[k]) for k in ('owner','digest')),'replica pins')
+    owner,pin=manifest['owner'],manifest['digest']
+    original=Path(folder).resolve()/'v10.private.sqlite'
+    require(original.is_file() and not original.is_symlink() and original.stat().st_nlink==1 and
+            original.stat().st_uid==os.getuid() and not original.stat().st_mode & 0o077,'private replica required')
+    require(not list(original.parent.glob(original.name+'-*')),'closed, standalone replica required')
+    from contextlib import closing
+    with closing(sqlite3.connect(original.as_uri()+'?mode=ro&immutable=1',uri=True)) as other:
+        other.execute('pragma trusted_schema=off')
+        other.execute('pragma query_only=on')
+        require(other.execute('pragma integrity_check').fetchone()==('ok',),'damaged replica')
+        active=other.execute('select digest from personal_imports where owner_hash=? and rolled_back_at is null',(owner,)).fetchall()
+        require(active==[(pin,)],'owner or active snapshot mismatch')
+        parts=other.execute('select part,content from personal_chunks where owner_hash=? and digest=? order by part',(owner,pin)).fetchall()
+        require(parts and all(i==n and 0<len(chunk)<=64000 for n,(i,chunk) in enumerate(parts)),'missing chunks')
+        raw=''.join(chunk for _,chunk in parts).encode()
+        summary=preflight(db,raw,pin,manifest['aliases'])
+        ids={r['id'] for r in json.loads(raw)['rows']}
+        refs=other.execute('select row_id,image_hash,file_id from evidence_links where owner_hash=? and snapshot=?',(owner,pin)).fetchall()
+        require(all(row in ids and re.fullmatch('[a-f0-9]{64}',image) and
+            re.fullmatch('[a-zA-Z0-9_-]{20,100}',file) for row,image,file in refs),'broken evidence reference')
+        return dict(summary,verifiedReferences=len(refs),ownerPinned=True,filesFetched=False)

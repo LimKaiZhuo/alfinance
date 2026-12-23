@@ -5,7 +5,7 @@ from pathlib import Path
 from store import connect,write,require,batch,encode,sources,baseline,Check
 from finance import evidence,reconcile,overview,decide,CATEGORIES
 from investments import snapshot,approve_main,portfolio,export
-from migration import backup,preflight
+from migration import backup,preflight,replica_check
 
 ROOT=Path(__file__).parent
 MAX=24*1024*1024
@@ -106,6 +106,7 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('--store',type=Path,default=Path.home()/'.alfie-private')
     sub=ap.add_subparsers(dest='cmd',required=True)
+    sub.add_parser('replica-check')
     sub.add_parser('open')
     sub.add_parser('recap').add_argument('day')
     sub.add_parser('import').add_argument('files',type=Path,nargs='+')
@@ -135,6 +136,8 @@ def main():
         if op=='import':
             require(all(p.suffix.lower() in ('.txt','.pdf') and p.stat().st_size<=16_000_000 for p in args.files),'statement files')
             result=run_import(db,key,[(p.name,p.read_bytes()) for p in args.files])
+        elif op=='replica-check':
+            result=replica_check(db,args.store,json_safe((args.store/'pins.private.json').read_bytes()))
         elif op=='recap':
             require(not sys.stdout.isatty(),'use only an owner-private agent pipe')
             result=recap(db,args.day)
