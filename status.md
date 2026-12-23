@@ -1,8 +1,15 @@
 # Alfinance release status
 
-Version 9 is live on the existing owner-only Site. The bookmark displays the waiting state pending verification. Production contains no fictional balances or demo routes. No personal records have been imported. Runtime settings and the live URL stay private.
+Version 10 is live on the existing owner-only Site. The bookmark displays the waiting state pending verification. Production contains no fictional balances or demo routes. No personal records have been imported. Runtime settings and the live URL stay private.
 
 ## Current release
+
+- Version 10 uses application source `3c7863dbf78ccefc241b43f8ed90a58f838e3d65` and Worker SHA-256 `8d57db698a5df622c5c869f328644a45c46db0f4eb8933a367c948841071529c`. Both builds matched. Verified publication on the existing Site with the same sole owner and no new grants, bindings or schema changes. All 23 signed-out requests returned 401 and 23 service-only requests returned 403. These probes do not establish signed-in visitor denial.
+- D1 retains the active ledger. [Restricted Drive backup and restore](docs/transfer.md#private-drive-backup-and-restore) uses a readable versioned .afjson with Google's storage protection. No recovery kit, USB drive or separately managed key is required. Keep prior device-encrypted archives and local source controls intact. The download button on an active ledger rechecks current access. It does not upload or synchronize.
+- Passed 43 Node tests in both builds, 16 Python tests, the four Chromium scenarios and personal and attachment browser tests. A generated three-source file downloaded through the local Worker was saved in a restricted Drive test folder, rechecked for sole ownership, retrieved unchanged, compared with an independent report, and restored through the same root flow into empty local D1. A fresh browser confirmed separate broker dates and the backup comparison. Altered classifications or row identity, mismatched totals and altered bytes block recovery. No production records or production backups transferred. No live owner import or physical phone test.
+- Pending a fresh matching owner check and independent signed-in denial on the direct API. Revalidate the real source and restricted backup destination before a real round trip. Require downloaded file verification before approval. Retain import history on rollback and never revert below the active schema. Earlier references to mandatory separate key custody are superseded.
+
+## Version 9 history
 
 - Preflight follow-up, no new deployment. The [Drive guide](docs/drive-evidence.md) records manual link limits and the optional consent process. Project-specific app eligibility lookup is unavailable and hosted binary transfer remains unverified. No connector or OAuth setup. The private folder grants were rechecked. The synthetic attachment browser and statement Worker replay checks passed again. The [independent custody checklist](docs/transfer.md#independent-custody-without-removable-media) includes a second-device option. Local recovery rehearsals do not establish off-device custody or downloaded backup recovery.
 
@@ -77,7 +84,7 @@ Follow [the transfer contract](docs/transfer.md) only after private access tests
 
 ## Rollback and recovery
 
-Suspend access on an authorization incident. A runtime setting change requires redeployment. Revert application code to the prior verified private version only after checking schema compatibility. Do not roll back applied migrations by deleting tables. Snapshot rollback retires an import without deleting history. Recovery requires the owner-held key, an authenticated backup, matching schema and projection version, and isolated verification before promotion. Packet recovery does not restore the hosted event history or evidence objects. A read-only legacy cutover remains a separate owner decision.
+Suspend access on an authorization incident. A runtime setting change requires redeployment. Revert application code to the prior verified private version only after checking schema compatibility. Do not roll back applied migrations by deleting tables. Snapshot rollback retires an import without deleting history. Recovery requires an independently verified backup, matching schema and projection version, and isolated verification before promotion. Only the optional device-encrypted format requires its own key. Packet recovery does not restore the hosted event history or evidence objects. A read-only legacy cutover remains a separate owner decision.
 
 ## Offline adapter verification
 
