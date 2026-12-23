@@ -50,6 +50,7 @@ def connect(folder):
             require(not db.execute('select 1 from sources limit 1').fetchone(),'unbound database')
             put(db,'identity',dict(id='identity',pin=token(key,'local-ledger')))
         check_key(db,key)
+        stored_baseline(db)
     return db,key
 
 @contextmanager
@@ -64,6 +65,15 @@ def write(db):
 
 def sources(db,kind):
     return [json.loads(r[0]) for r in db.execute('select details from sources where kind=? order by id',(kind,))]
+
+def stored_baseline(db):
+    rows=db.execute("select id,kind,digest,details from sources where id='baseline' or kind='baseline'").fetchall()
+    if not rows:return None
+    ident,kind,checksum,details=rows[0]
+    item=json.loads(details)
+    require(len(rows)==1 and ident==kind==item['id']=='baseline' and digest(item)==checksum
+            and hashlib.sha256(item['text'].encode()).hexdigest()==item['digest'],'baseline changed')
+    return item
 
 def put(db,kind,x):
     d=digest(x)
@@ -82,7 +92,7 @@ def baseline(db,raw,approved):
     require(not p.returncode,'v10 packet failed validation')
     packet=json.loads(raw)
     with write(db):
-        if not sources(db,'baseline'):
+        if not stored_baseline(db):
             require(not any(b['bank']=='UOB' for b in sources(db,'statement')),'load baseline before UOB')
         return put(db,'baseline',dict(id='baseline',digest=approved,text=raw.decode()))
 
@@ -143,7 +153,7 @@ def ingest(db,key,statements,after=None):
     with write(db):
         check_key(db,key)
         old={x['id']:x for x in sources(db,'statement')}
-        base=sources(db,'baseline')
+        base=stored_baseline(db)
         existing=[dict(s,rows=list(saved_rows(db,s['id']))) for s in old.values() if s['kind']=='card']
         prior={s['id']:s for s in sources(db,'superseded')}
         pending={}

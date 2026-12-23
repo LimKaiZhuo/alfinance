@@ -3,7 +3,7 @@ import re,json
 from collections import Counter,defaultdict
 from datetime import date
 from decimal import Decimal
-from store import put,sources,write,checks,token,encode,digest,check_key,require,Check
+from store import put,sources,write,checks,token,encode,digest,check_key,require,Check,stored_baseline
 
 CATEGORIES=('Dining','Groceries','Transport','Household','Shopping','Services','Subscriptions','Insurance','Housing','Utilities','Tax','Health','Education','Travel','Fees','Entertainment','Other','Unknown')
 CODE=r'[A-Za-z0-9_-]{1,64}'
@@ -13,8 +13,8 @@ def money(x):
     return type(x) is int and 0<x<10**12
 
 def baseline_data(db):
-    s=sources(db,'baseline')
-    return json.loads(s[0]['text']) if s else {}
+    s=stored_baseline(db)
+    return json.loads(s['text']) if s else {}
 
 def movements(db):
     meta={s['id']:s for s in sources(db,'statement')}
@@ -69,6 +69,7 @@ def merchant(name):
     return re.sub('[^A-Z0-9]','',name.upper())
 
 def match(x,r):
+    if r['kind']=='historical':return False  # The snapshot has no merchant or bank reference.
     if x['confidence']!='supported' or x['currency']!=r['currency'] or x.get('bank',r['bank'])!=r['bank']:return False
     credit=x['type'] in ('settlement','waiver')
     if not x.get('total') or x['total']!=(r['amount'] if credit else -r['amount']) or gap(x,r)>6:return False
@@ -253,7 +254,7 @@ def overview(db):
         if r.get('foreign'):flags.append('Foreign currency')
         if r['kind']!='historical' and cat in ('Unknown','Tax credit'):flags.append(reason)
         hist=history[(r['account'],r['description'])]
-        if r['amount']<0:
+        if r['amount']<0 and r['kind']!='historical':
             if hist and -r['amount']>=2*max(hist[-3:]):flags.append('Higher than recent charges')
             hist.append(-r['amount'])
         if d.get('expected') is True:flags=[]

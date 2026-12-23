@@ -2,7 +2,7 @@
 import hashlib, tempfile, sqlite3, os, json
 from pathlib import Path
 from collections import Counter
-from store import baseline,connect,sources,checks,require,write,encode
+from store import baseline,connect,sources,checks,require,stored_baseline
 from finance import movements,baseline_data
 
 def preflight(db,raw,pin,aliases):
@@ -12,15 +12,31 @@ def preflight(db,raw,pin,aliases):
         try:
             baseline(tmp,raw,pin)
             packet=baseline_data(tmp)
-            require(hashlib.sha256(sources(tmp,'baseline')[0]['text'].encode()).hexdigest()==pin,'baseline changed')
         finally:tmp.close()
-    stored=sources(db,'baseline')
-    if stored:require(stored[0]['text'].encode()==raw and stored[0]['digest']==pin,'different stored baseline')
+    stored=stored_baseline(db)
+    if stored:require(stored['text'].encode()==raw and stored['digest']==pin,'different stored baseline')
     accounts={a['alias']:a for a in packet['accounts']}
     old=Counter((r['alias'],r['date'],r['amount']) for r in packet['rows'])
-    staged={s['account'] for s in sources(db,'statement') if s['bank']=='UOB'}
-    require(isinstance(aliases,dict) and set(aliases)<=staged and set(aliases.values())<=set(accounts),'unverified mapping')
+    statements=[s for s in sources(db,'statement') if s['bank']=='UOB']
+    staged={s['account'] for s in statements}
+    require(isinstance(aliases,dict) and set(aliases)<=staged and all(isinstance(a,str) and a in accounts for a in aliases.values())
+            and len(set(aliases.values()))==len(aliases),'unverified mapping')
     comparisons=Counter()
+    periods={alias:[] for alias in accounts}
+    for s in statements:
+        alias=aliases.get(s['account'])
+        if alias is None:continue
+        a=accounts[alias]
+        require(s['kind']=='deposit' and s['currency']==a['currency'] and s['start'],'not a matching deposit')
+        start,end=s['start'],s['end']
+        periods[alias].append((start,end))
+        # Only compare boundaries that can be reconstructed from the approved coverage.
+        if a['coverageStart']<=start<=a['coverageEnd']:
+            opening=a['opening']+sum(v*n for (k,d,v),n in old.items() if k==alias and d<start)
+            if opening!=s['opening']:comparisons['opening_mismatch']+=1
+        if a['coverageStart']<=end<=a['coverageEnd']:
+            closing=a['opening']+sum(v*n for (k,d,v),n in old.items() if k==alias and d<=end)
+            if closing!=s['closing']:comparisons['closing_mismatch']+=1
     for r in movements(db):
         if r['bank']!='UOB' or r['kind']=='historical':continue
         alias=aliases.get(r['account'])
@@ -32,12 +48,20 @@ def preflight(db,raw,pin,aliases):
                 old[ref]-=1;comparisons['overlap_candidates']+=1
             else:comparisons['disputed']+=1
         else:comparisons['outside_history']+=1
+    for (alias,day,_),count in old.items():
+        if count:
+            covered=any(start<=day<=end for start,end in periods[alias])
+            comparisons['missing_in_statement' if covered else 'history_uncovered']+=count
+    incomplete=sum(not spans or min(spans)[0]>accounts[alias]['coverageStart'] or
+                   max(end for _,end in spans)<accounts[alias]['coverageEnd'] for alias,spans in periods.items())
     return dict(historicalRows=len(packet['rows']),positions=len(packet['positions'])+len(packet.get('tiger',{}).get('positions',[])),
+                incompleteHistoryBounds=incomplete,
                 unchanged=True if stored else None,coverageWarnings=len(checks(db)),unmappedAccounts=len(staged-set(aliases)),
                 counts=dict(comparisons),liveWrite=False)
 
 def backup(db,folder,output):
     """Snapshot to a fresh private folder. Verify the saved copy by opening and checking every table."""
+    stored_baseline(db)
     root=Path(output).absolute()
     require(not root.exists() and not root.is_symlink(),'choose a new backup path')
     root=root.resolve()

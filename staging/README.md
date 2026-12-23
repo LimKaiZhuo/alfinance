@@ -29,6 +29,8 @@ Use backup NEW_DIRECTORY to create an independent verified copy of the four tabl
 
 For a future approved rehearsal, use a consistent, standalone owner-only replica in the private store as v10.private.sqlite, mode 0600. Provide independently checked owner and digest pins plus an aliases object in pins.private.json. The replica-check command opens the copy read-only, verifies the active owner, ordered chunks, approved bytes and historical row references using the v10 schema. It cannot prove access to linked originals. The baseline command validates a canonical packet and its --digest in a fresh store. Preflight compares historical coverage with staged rows and optional verified account aliases. Comparisons are candidates only. A null unchanged field means no baseline was loaded. These tools prevent a mixed UOB import with unresolved aliases. They do not merge or publish.
 
+A mapping must be independently confirmed, one SGD deposit per historical alias. Compare missing rows, uncovered history, account boundaries, mismatched balances and cycle warnings separately. Card statements cannot stand in for deposits. Repeat preflight on the restored copy with the independently approved original. An unchanged baseline confirms packet bytes only, never approval to merge.
+
 Before a live change, verify the owner replica, original evidence access, alias mapping, every disputed overlap, holdings, cash, restored independent backups and both authorization and revocation tests. Pin the current release and active snapshot. Require separate approval, retain the prior Worker and active import untouched and switch back to both if checks differ. Do not retire the original import or run a destructive migration.
 
 ## Verify
