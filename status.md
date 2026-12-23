@@ -1,8 +1,15 @@
 # Alfinance release status
 
-Version 6 is live on the existing owner-only Site. The bookmark displays the waiting state pending verification. Production contains no fictional balances or demo routes. No personal records have been imported. Runtime settings and the live URL stay private.
+Version 7 is live on the existing owner-only Site. The bookmark displays the waiting state pending verification. Production contains no fictional balances or demo routes. No personal records have been imported. Runtime settings and the live URL stay private.
 
 ## Current release
+
+- Version 7 uses application commit `ab1e140e36a138c6fdab6407544f569af5bf10db` and Worker SHA-256 `c15c0cfd252d4775805dd9fb567e071e626a3c0e7f4525147b042fba908d1957`. Matched private and public builds. No migration, credential, permission or binding change. Both HTML entry points describe the private ledger. The platform listing has its own description and the supported editing tool only exposes the title.
+- The [transfer and rollback checklist](docs/transfer.md) defines strict dated native currency groups, cash and NAV checks. Schema 2 remains readable. Schema 3 verifies the published stock and trade cash components separately with exact decimal products. Settled cash stays separate. Missing, conflicting or stale rates and unsupported components block a combined snapshot.
+- 40 Node tests, 14 Python cases, four local browser scenarios and the personal UI test passed. Local runtime rehearsals for both schemas covered approval, denial, duplicate-safe import, full readback, retirement and byte-for-byte retained history after rollback. The mixed fixture passed encrypted restore. Independent review led to malformed rate collection, explicit base-rate conflict, empty release and scale regression tests.
+- Live publication succeeded on the existing owner-only Site. Verified the owner-only policy and 19 signed-out 401 responses plus 19 service-only 403 responses. Neither is a signed-in nonowner test. Personal migration is still locked. Private source diagnostics and device-only recovery materials stay outside this repository. Do not roll back to schema 2 code while schema 3 is active.
+
+## Version 6 history
 
 - Application source `3807d4f2ac5afe78d7a74f46d38acc74e615aab7`, Worker SHA-256 `bc8f8eabb0486d534e6a71325a14afbd4595d15f5a999370982b7f1add0d348d`. Private and public builds matched byte for byte. No permission change, binding change, migration or deletion. Production only serves allowlisted personal assets and the protected snapshot API. Old event, statement, evidence and portfolio code runs only in the test build. Both prior sample audit entries remain stored.
 - 39 Node tests, 11 adapter test groups, four local browser scenarios and the separate personal browser test passed. Local Worker checks covered a fresh locked page at five widths, no demo endpoints, denial with a different simulated ID or email, encrypted recovery, duplicate-safe personal import, fresh read, dated holdings and rollback. The new offline seal command accepts no plaintext destination. The local two-store transaction guard detected intervening changes and excluded uncommitted writes with disposable databases.
