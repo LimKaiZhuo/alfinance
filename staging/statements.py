@@ -65,12 +65,13 @@ def row(key,date,amount,label,lines):
     detail=' '.join(lines)
     reference=re.search(r'(?:REF(?:ERENCE)?\s*(?:NO\.?)?\s*:?\s*|PAYNOW\s+)([A-Z0-9-]{6,})\b',detail,re.I)
     # Only preserve a keyed match token, never a payer name or identifier.
+    if reference and not any(c.isdigit() for c in reference[1]):reference=None
     signals=[]
     for name,pattern in [
         ('tax',r'\bIRAS\b|INLAND REVENUE'),('paynow',r'PAYNOW'),('wallet',r'PAYLAH|GRABPAY|SHOPEEPAY'),
         ('instalment',r'PAYLATER|INSTALMENT|INSTALLMENT'),('payment',r'GIRO PAYMENT|PAYMT THRU|UOB CARDS|CARD PAYMENT'),
         ('interest',r'\bINTERESTS?\b'),('late',r'LATE (?:CHARGE|FEE)'),('fee',r'SERVICE CHARGE|SERVICE FEE|ANNUAL FEE'),
-        ('refund',r'REFUND|REVERSAL|WAIVER|^CR (INTEREST|LATE)'),('premium',r'INSURANCE|PREMIUM'),
+        ('refund',r'REFUND|REVERSAL|WAIVER|^CR (INTEREST|LATE)'),('premium',r'\bINSURANCE\b'),
         ('transfer',r'FUND TRANSFER|BALANCE TRANSFER|TRANSFER (?:TO|FROM)')]:
         if re.search(pattern,detail,re.I):signals.append(name)
     return dict(date=date.isoformat(),amount=amount,description=clean(label),
