@@ -9,7 +9,7 @@ sample = subprocess.check_output(['node', '--input-type=module', '-e',
     'import {syntheticPacket} from "./test/synthetic-packet.mjs"; process.stdout.write(JSON.stringify(syntheticPacket()))'])
 calls = []
 stored = {}
-files = {'/personal.html':'public/personal.html','/personal.js':'public/personal.js',
+files = {'/':'public/personal.html','/personal.html':'public/personal.html','/personal.js':'public/personal.js',
          '/snapshot.mjs':'src/snapshot.mjs','/seal.svg':'public/seal.svg','/style.css':'public/style.css'}
 def route(r):
     req = r.request
@@ -36,7 +36,7 @@ with sync_playwright() as pw:
     page=browser.new_page(viewport={'width':360,'height':800},has_touch=True)
     page.set_default_timeout(3500)
     page.route('**/*',route)
-    page.goto('https://pilot.example.invalid/personal.html')
+    page.goto('https://pilot.example.invalid/')
     picker=page.locator('input')
     expect(picker).to_be_visible()
     assert picker.bounding_box()['height']>=44
@@ -61,14 +61,28 @@ with sync_playwright() as pw:
     page.get_by_role('button',name='Import verified snapshot').click()
     expect(page.get_by_role('status')).to_contain_text('Verified snapshot')
     assert [b for _,b in calls if b]==[sample.decode()]
-    page.reload()
-    expect(page.get_by_role('status')).to_contain_text('Verified snapshot')
+    page.close()
+    page=browser.new_page(viewport={'width':360,'height':800},has_touch=True)
+    page.set_default_timeout(3500)
+    page.route('**/*',route)
+    page.goto('https://pilot.example.invalid/')
+    expect(page.get_by_role('status')).to_contain_text('Verified snapshot · As of 2026-01-03')
+    for label in ['Statement coverage · 2026-01-01 to 2026-01-03','Published holdings as of 2026-01-02',
+                  'Published holdings as of 2026-01-03']:
+        expect(page.get_by_text(label,exact=True)).to_be_visible()
+    page.get_by_text('2 entries',exact=True).click()
+    for label in ['Other · R01 · 11111111','Unclassified · R02 · 22222222']:
+        expect(page.get_by_text(label)).to_be_visible()
     for width in (360,800,1280):
         page.set_viewport_size({'width':width,'height':860})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.get_by_role('button',name='Review rollback').click()
     page.get_by_role('button',name='Confirm rollback').click()
-    expect(picker).to_be_visible()
+    expect(page.locator('input')).to_be_visible()
     assert not stored
+    stored.update(ready=False,packet=None)
+    page.reload()
+    expect(page.get_by_role('status')).to_contain_text('No approved snapshot')
+    assert page.locator('section').count()==0
     browser.close()
     print('PASS picker, no transmission of rejected file, preflight, approval, import, reload, widths, rollback')

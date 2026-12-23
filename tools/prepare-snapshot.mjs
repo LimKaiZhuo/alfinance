@@ -8,7 +8,7 @@ const hash=b=>createHash('sha256').update(b).digest('hex')
 const save=(name,bytes)=>writeFileSync(name,bytes,{flag:'wx',mode:0o600})
 const check=condition=>{if(!condition)throw Error()}
 function unpack(bytes,key) {
-  check(bytes.length>32 && bytes.subarray(0,4).toString()==='AF01')
+  check(bytes.length>32 && bytes.length<=maxPacket+32 && bytes.subarray(0,4).toString()==='AF01')
   const decrypt=createDecipheriv('aes-256-gcm',key,bytes.subarray(4,16))
   decrypt.setAAD(bytes.subarray(0,4))
   decrypt.setAuthTag(bytes.subarray(16,32))
@@ -31,7 +31,30 @@ try {
     const info=statSync(keyFile)
     check(info.isFile() && info.size===32 && (process.platform==='win32'||(info.mode&0o077)===0))
     const key=readFileSync(keyFile)
-    if (mode==='verify') report(unpack(readFileSync(target),key),output==='--owner-totals')
+    if (mode==='verify' || mode==='restore') {
+      const backup=statSync(target)
+      check(backup.isFile() && backup.size<=maxPacket+32)
+      const text=unpack(readFileSync(target),key)
+      if (mode==='restore') {
+        // Require the independent, locally retained preparation report. Never
+        // overwrite an existing export or silently restore a different version.
+        check(output && !process.stdin.isTTY)
+        const chunks=[]
+        let length=0
+        for await (const chunk of process.stdin) {
+          length+=chunk.length
+          check(length<=1024)
+          chunks.push(chunk)
+        }
+        const expected=JSON.parse(Buffer.concat(chunks).toString('utf8'))
+        const packet=JSON.parse(text)
+        check(expected.sha256===hash(text) && expected.schema===packet.schema &&
+          expected.reconciled===true && expected.rows===packet.rows.length &&
+          expected.positions===packet.positions.length)
+        save(output+'.afjson',text)
+      }
+      report(text,mode==='verify' && output==='--owner-totals')
+    }
     else {
       check(mode==='prepare' && target && output && !process.stdin.isTTY)
       const chunks=[]

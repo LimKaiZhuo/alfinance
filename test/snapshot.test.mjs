@@ -11,11 +11,17 @@ test('Local filter rejects extra fields, broken controls, unknown classification
   const p=syntheticPacket()
   assert.equal(inspectPacket(p),JSON.stringify(p))
   for (const mutate of [
+    x=>x.schema=1,x=>delete x.accounts[0].coverageStart,
+    x=>x.accounts[0].coverageStart='2026-01-03',x=>x.accounts[0].coverageEnd='2026-01-01',
+    x=>x.accounts[0].coverageEnd='2026-01-04',
     x=>x.rows[0].memo='synthetic',x=>x.rows[0].id=x.rows[1].id,
     x=>x.rows[0].category='Unapproved',x=>x.rows[0].status='Prediction',
     x=>x.rows[1].date='2026-02-30',x=>x.accounts[0].bank='DBS',
     x=>x.accounts[0].categories[0].net++,x=>x.accounts[0].closing++,
     x=>x.positionTotals[0].released=false,x=>x.positionTotals[0].nav='9',
+    x=>x.positionTotals[1].broker='IBKR',x=>x.positions[0].units='-1',x=>x.positions[0].units='0',
+    x=>Object.assign(x.positionTotals[0],{cash:'-0.1',nav:'1'}),
+    x=>{x.positions[0].value='-1';Object.assign(x.positionTotals[0],{value:'-1',cash:'3'})},
     x=>x.positions[0].units='0.1234567891234',x=>x.positionTotals[0].date='2026-01-01',
     x=>x.positions[0].instrument='Q123',x=>x.accounts[0].alias='A0001',
     x=>x.positions.push(x.positions[0]),x=>x.rows[0].amount=1.5,
@@ -45,11 +51,21 @@ test('Offline CLI generates stable keyed row IDs, verifies recovery and never ec
   assert.notEqual(JSON.parse(packet).rows[0].id,JSON.parse(packet).rows[1].id)
   assert.equal(JSON.parse(first.stdout).sha256,createHash('sha256').update(packet).digest('hex'))
   assert.equal(run(['verify',key,out+'.afbackup']).stdout,first.stdout)
+  const expected=JSON.parse(first.stdout)
+  const restore=['restore',key,out+'.afbackup',dir+'/restored']
+  assert.notEqual(run(restore,{...expected,sha256:'0'.repeat(64)}).status,0)
+  assert.notEqual(run(restore,{...expected,rows:expected.rows+1}).status,0)
+  assert.equal(run(['init',dir+'/wrong']).status,0)
+  assert.notEqual(run(['restore',dir+'/wrong',out+'.afbackup',dir+'/restored'],expected).status,0)
+  assert.equal(run(restore,expected).stdout,first.stdout)
+  assert.notEqual(run(restore,expected).status,0)
+  assert.equal(readFileSync(dir+'/restored.afjson','utf8'),packet)
   assert.equal(run(['prepare',key,dir+'/two',dir+'/other'],sample).stdout,first.stdout)
   const backup=readFileSync(out+'.afbackup')
   backup[39]^=1
   writeFileSync(dir+'/bad',backup)
   assert.notEqual(run(['verify',key,dir+'/bad']).status,0)
+  assert.notEqual(run(['restore',key,dir+'/bad',dir+'/invalid'],expected).status,0)
   sample.rows[0].memo='never-echo'
   const rejected=run(['prepare',key,dir+'/rejected',dir+'/rejected'],sample)
   assert.notEqual(rejected.status,0)

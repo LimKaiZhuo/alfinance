@@ -10,12 +10,12 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from kz_fixtures import finance, investments
-from tools.kz_adapter import (MAX_BYTES, Rejected, Controls, mapping_digest,
+from tools.kz_adapter import (MAX_BYTES, Rejected, Controls, mapping_digest, finance_digest,
                               release_digest, project as export)
 
 
 def controls_for(f,i):
-    return Controls("test-cut","2026-03-31",mapping_digest(f,i),release_digest(i))
+    return Controls("test-cut","2026-03-31",mapping_digest(f,i),release_digest(i),finance_digest(f))
 
 
 # Independently generated, untouched reference projection for negative tests.
@@ -48,6 +48,7 @@ class AdapterTest(unittest.TestCase):
         self.assertEqual(data,project(f,i))
         p = json.loads(data)
         self.assertEqual(p["accounts"], [dict(bank="UOB",alias="A01",currency="SGD",
+            coverageStart="2026-01-01",coverageEnd="2026-02-28",
             opening=1000,closing=801,count=3,debits=200,credits=1,
             categories=[dict(category="C012",status="R01",count=2,net=-99),
                         dict(category="Unclassified",status="R02",count=1,net=-100)])])
@@ -61,6 +62,24 @@ class AdapterTest(unittest.TestCase):
         self.assertEqual(p["positionTotals"][0]["nav"],"1.334567891234")
         self.assertEqual(f.execute("PRAGMA query_only").fetchone(),(1,))
         self.assertFalse(f.in_transaction or i.in_transaction)
+
+    def test_independent_statement_and_decision_binding(self):
+        for change in [
+            """UPDATE fixture_canonical SET purpose_key=CASE WHEN cid=2 THEN 'accepted-local-node' END,
+               status_key=CASE WHEN cid=2 THEN 'reviewed' ELSE 'pending' END,
+               approved=(cid=2) WHERE cid<=2""",
+            """UPDATE fixture_extracted SET expected_booking_day='2026-01-03' WHERE eid=1;
+               UPDATE fixture_canonical SET booking_day='2026-01-03' WHERE cid=1""",
+            """UPDATE fixture_statements SET opening=opening+1,closing=closing+1;
+               UPDATE fixture_extracted SET running=running+1""",
+            """UPDATE fixture_statements SET sid='replacement' WHERE sid='first';
+               UPDATE fixture_canonical SET sid='replacement' WHERE sid='first';
+               UPDATE fixture_extracted SET sid='replacement' WHERE sid='first'"""
+        ]:
+            f,i = self.pair()
+            f.executescript(change)
+            with self.assertRaisesRegex(Rejected,"finance-control"):
+                project(f,i)
 
     def test_reject_invalid_source_and_continuity(self):
         self.rejects({

@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
+import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import worker from '../dist/server/index.js'
 
@@ -149,6 +150,25 @@ test('A distinct identity cannot occupy the owner ledger or use a pinned pilot',
   p.env.PILOT_OWNER_ID_HASH='0'.repeat(64)
   assert.equal((await p.get('/api/state',wrong)).status,403)
   assert.equal((await p.post(cmd('receipt'),wrong)).status,403)
+})
+
+test('Pinning switches the entry point and disables all earlier sample paths',async t=>{
+  const p=pilot(t)
+  const {state}=await p.run(cmd('receipt'))
+  const file='/api/files/'+state.receipts[0].digest
+  assert.equal((await p.get(file)).status,200)
+  p.env.PILOT_OWNER_ID_HASH=createHash('sha256').update('pilot-v1/'+owner['oai-authenticated-user-id']).digest('hex')
+  const page=await (await p.get('/')).text()
+  assert.match(page,/Personal ledger/)
+  assert.doesNotMatch(page,/main\.js|Fictional/)
+  for (const path of ['/','/personal.html','/personal.js','/style.css','/seal.svg','/snapshot.mjs']) {
+    assert.equal((await p.get(path)).status,200)
+    assert.equal((await p.get(path,{})).status,403)
+    assert.equal((await p.get(path,{...owner,'oai-authenticated-user-id':'other'})).status,403)
+  }
+  for (const path of ['/main.js','/api/state',file]) assert.equal((await p.get(path)).status,404)
+  assert.equal((await p.post(cmd('receipt'))).status,404)
+  assert.equal((await p.get('/api/personal')).status,503) // Missing personal tables, no sample fallback.
 })
 
 test('Broken event history fails closed',async t=>{

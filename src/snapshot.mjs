@@ -19,21 +19,23 @@ export function inspectPacket(packet) {
     return BigInt(whole+fraction.padEnd(12,'0'))*(s.startsWith('-')?-1n:1n)
   }
   exact(packet,'schema asOf accounts rows positions positionTotals')
-  requireOK(packet.schema===1 && date(packet.asOf))
+  requireOK(packet.schema===2 && date(packet.asOf))
   for (const list of [packet.accounts,packet.rows,packet.positions,packet.positionTotals])
     requireOK(Array.isArray(list))
   requireOK(packet.accounts.length>0 && packet.accounts.length<=99)
   for (const a of packet.accounts) {
-    exact(a,'bank alias currency opening closing count credits debits categories')
+    exact(a,'bank alias currency coverageStart coverageEnd opening closing count credits debits categories')
+    requireOK(date(a.coverageStart) && date(a.coverageEnd) &&
+      a.coverageStart<=a.coverageEnd && a.coverageEnd<=packet.asOf)
     requireOK(a.bank==='UOB' && match(a.alias,/^A(0[1-9]|[1-9]\d)$/) && a.currency==='SGD' &&
       !groups.has(a.alias) && [a.opening,a.closing,a.count,a.credits,a.debits].every(integer) &&
       a.count>=0 && a.credits>=0 && a.debits>=0 && Array.isArray(a.categories))
-    groups.set(a.alias,{count:0,credits:0,debits:0,labels:new Map()})
+    groups.set(a.alias,{start:a.coverageStart,end:a.coverageEnd,count:0,credits:0,debits:0,labels:new Map()})
   }
   for (const row of packet.rows) {
     exact(row,'id alias date amount category status')
     const g=groups.get(row.alias)
-    requireOK(g && date(row.date) && row.date<=packet.asOf && match(row.id,/^[0-9a-f]{64}$/) &&
+    requireOK(g && date(row.date) && g.start<=row.date && row.date<=g.end && match(row.id,/^[0-9a-f]{64}$/) &&
       !ids.has(row.id) && integer(row.amount) && (vocabulary.includes(row.category) || match(row.category,/^C[0-9]{3}$/)) &&
       match(row.status,/^R[0-9]{2}$/))
     ids.add(row.id)
@@ -71,20 +73,23 @@ export function inspectPacket(packet) {
     const key=group(p)
     const id=key+'/'+p.instrument
     requireOK(match(p.instrument,/^S[0-9]{3}$/) && !positions.has(id))
-    decimal(p.units)
+    requireOK(decimal(p.units)>0n)
+    const value=decimal(p.value)
+    requireOK(value>=0n)
     positions.add(id)
     const t=totals.get(key)||{count:0,value:0n}
     t.count++
-    t.value+=decimal(p.value)
+    t.value+=value
     totals.set(key,t)
   }
   const released = new Set()
   for (const target of packet.positionTotals) {
     exact(target,'date broker currency count value cash nav released')
     const key=group(target),t=totals.get(key)||{count:0,value:0n}
-    requireOK(!released.has(key) && target.released===true && t.count===target.count &&
-      t.value===decimal(target.value) && t.value+decimal(target.cash)===decimal(target.nav))
-    released.add(key)
+    const cash=decimal(target.cash)
+    requireOK(!released.has(target.broker) && target.released===true && t.count===target.count &&
+      cash>=0n && t.value===decimal(target.value) && t.value+cash===decimal(target.nav))
+    released.add(target.broker)
     totals.delete(key)
   }
   requireOK(!totals.size)

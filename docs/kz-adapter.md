@@ -28,7 +28,19 @@ The integration test pipes the generated projection directly to the existing Nod
 | One active release per broker | local_key, broker, schema_ok, active, finalized, attested, complete, terminal_nav, through_day, snapshot_day, nav_day, cash_day, currency, cash_currency, nav_currency, expected_holdings, holdings_value, cash, nav, liabilities and accruals. Require attested finalized coverage and independent same-date native-currency controls. |
 | Published holdings | local_key, instrument_key, day, valuation_day, currency, replayed and reported quantities, market_value, valued and fresh. Require equality, retain published decimal scale and validate exact cash plus value against terminal NAV. No blended values or observations as substitutes. |
 
-The reference `Controls` includes the expected cut, as-of date, mapping digest and published release digest. The negative tests generate them from a separate pristine fixture. For a real reader, verify release attestations first and derive these expectations independently from the approved maps and verified publication, never from the candidate rows undergoing validation. The fixture booleans and digests by themselves cannot authenticate a release. Inspect the exact ordered fields and serialization in `mapping_digest` and `release_digest`.
+The reference `Controls` includes the expected cut, as-of date, mapping digest, published release digest and finance digest. The negative tests generate them from a separate pristine fixture. For a real reader, verify release attestations first and derive these expectations independently from the approved maps, source ledger and verified publication, never from the candidate rows undergoing validation. The fixture booleans and digests by themselves cannot authenticate a release. Inspect the ordered fields and serialization in `mapping_digest`, `finance_digest` and `release_digest`. The finance control binds each statement and source fingerprint to its booking date, amount, purpose, approval and review state. Aggregate totals alone cannot detect a decision swap between equal-amount rows.
+
+## Schema-only handoff for local implementation
+
+Before accessing any store, identify the exact local revision and pending schema changes from code. The local implementer needs these contracts from source definitions, without examples or record values.
+
+| Source contract | Required mapping and evidence |
+| --- | --- |
+| Statement provenance and extraction runs | Identify the source-to-statement foreign key, selected extraction run and supersession rule. Map parser version, verified product, currency, period boundaries, original order, source row fingerprint, balance units, opening, closing, stored reconciliation state and delta. Confirm which parser records are complete. |
+| Canonical transactions and source links | Verify the link keys and cardinality for original and canonical rows. Identify the booking date rule, sign convention, amount unit, purpose node and accepted review state enumeration. Derive SQL controls separately from the projection join. Check immutable source identity against the independent decisions control. Keep unapproved predictions out of the category field. |
+| Published investment read model | Confirm the read-only schema check, active finalized revision and attestation contracts. Map each account's through date, broker snapshot date, reported and replayed quantity, native valuation, currency, cash and terminal performance NAV. Specify decimal representation before conversion. Stop if only observations or blended results are available. |
+
+Implement the mapping locally against an empty schema and generated rows first. Run the same negative cases as the projection suite. Report only missing contract names, type or cardinality mismatches and pass/fail results. Keep private schema exports, paths, identifiers, alias dictionaries, release proofs, values and controls off Git and chat. The live metadata read, consistent cut and independent reconciliation come after the access and recovery gates.
 
 ## Decisions for the local worker
 

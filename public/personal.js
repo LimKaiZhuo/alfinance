@@ -47,6 +47,7 @@ function summary(packet) {
   for (const a of packet.accounts) {
     const card=element(main,'section')
     element(card,'h2',a.bank+' · '+a.alias+' · '+a.currency)
+    element(card,'p','Statement coverage · '+a.coverageStart+' to '+a.coverageEnd)
     for (const k of ['opening','credits','debits','closing']) line(card,k[0].toUpperCase()+k.slice(1),cents(a[k]))
     const categories=element(card,'details')
     element(categories,'summary','Category and review totals')
@@ -77,7 +78,7 @@ async function start(expected) {
   if (packet) {
     if (await checksum(inspectPacket(packet))!==digest || (expected && expected!==digest) || opened!==epoch) throw Error()
     main.replaceChildren()
-    status.textContent='Verified snapshot · '+packet.asOf+' · '+packet.rows.length+' entries'
+    status.textContent='Verified snapshot · As of '+packet.asOf+' · '+packet.rows.length+' entries'
     summary(packet)
     element(main,'p','Snapshot SHA-256 · '+digest)
     button(main,'Review rollback',async()=>{

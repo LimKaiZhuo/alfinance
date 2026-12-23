@@ -95,6 +95,15 @@ async function handle(req,env) {
   const {origin,pathname:path,search} = new URL(req.url)
   if (search) return missing()
   const read = req.method==='GET'
+  // An independently pinned deployment serves only the personal ledger.
+  // Failed verification and rollback must never fall back to example amounts.
+  if (env.PILOT_OWNER_ID_HASH) {
+    if (read && path==='/') return send(200,...assets['/personal.html'])
+    if (path==='/api/personal'||path.startsWith('/api/personal/')) return personal(req,env,owner,path,origin)
+    if (read && ['/personal.html','/personal.js','/snapshot.mjs','/seal.svg','/style.css'].includes(path))
+      return send(200,...assets[path])
+    return missing()
+  }
   if (read && Object.hasOwn(assets,path)) return send(200,...assets[path])
   if (path==='/api/personal'||path.startsWith('/api/personal/')) return personal(req,env,owner,path,origin)
   const file = read && /^\/api\/files\/[a-f0-9]{64}$/.test(path)

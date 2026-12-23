@@ -207,6 +207,7 @@ def ledger(db, cutoff, expected):
         require(calculated == observed, "category-controls")
         cents(*declared.values())
         summaries.append(dict(bank="UOB", alias=alias, currency="SGD", opening=first, closing=balance,
+                              coverageStart=windows[local]["first_day"], coverageEnd=windows[local]["last_day"],
                               count=declared["row_count"], credits=declared["credits"],
                               debits=declared["debits"], categories=labels))
     return summaries, output
@@ -270,6 +271,7 @@ class Controls:
     as_of: str
     mapping_digest: str
     release_digest: str
+    finance_digest: str
 
 
 def digest_records(records):
@@ -291,6 +293,26 @@ def mapping_digest(f, i):
         ("purposes", f.execute("SELECT local_key,alias FROM fixture_purposes ORDER BY local_key")),
         ("statuses", f.execute("SELECT local_key,alias,allows_purpose FROM fixture_statuses ORDER BY local_key")),
         ("instruments", i.execute("SELECT local_key,alias FROM fixture_instruments ORDER BY local_key")),
+    ])
+
+
+def finance_digest(db):
+    # Bind each reviewed decision to its original statement and fingerprint.
+    # Ignore temporary projection row numbers, free text and predictions.
+    return digest_records([
+        ("statements", db.execute("""
+            SELECT sid,account_key,parser,product,currency,start_day,end_day,
+                   opening,closing,row_count,credits,debits,stored_ok,delta
+            FROM fixture_statements ORDER BY sid
+        """)),
+        ("sources", db.execute("""
+            SELECT sid,seq,fingerprint,amount,running,expected_booking_day
+            FROM fixture_extracted ORDER BY sid,seq
+        """)),
+        ("decisions", db.execute("""
+            SELECT sid,source_fingerprint,booking_day,amount,purpose_key,approved,status_key
+            FROM fixture_canonical ORDER BY sid,source_fingerprint
+        """)),
     ])
 
 
@@ -319,8 +341,9 @@ def project(finance, investments, controls):
             accounts, rows = ledger(finance, cutoff, f["expected_accounts"])
             holdings, totals = portfolio(investments, cutoff, i["expected_accounts"])
             require(mapping_digest(finance, investments) == controls.mapping_digest, "mapping-control")
+            require(finance_digest(finance) == controls.finance_digest, "finance-control")
             require(release_digest(investments) == controls.release_digest, "release-control")
-            packet = dict(schema=1, asOf=f["as_of"], accounts=accounts, rows=rows,
+            packet = dict(schema=2, asOf=f["as_of"], accounts=accounts, rows=rows,
                           positions=holdings, positionTotals=totals)
             payload = json.dumps(packet, ensure_ascii=True, separators=(",", ":")).encode("ascii")
             require(len(payload) <= MAX_BYTES, "size-cap")
