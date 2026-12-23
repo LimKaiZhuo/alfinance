@@ -3,9 +3,10 @@ import {Miniflare} from 'miniflare'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {syntheticPacket} from '../test/synthetic-packet.mjs'
+import {syntheticPacket,mixedPacket} from '../test/synthetic-packet.mjs'
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
-const text=JSON.stringify(syntheticPacket())
+const sample=process.argv.includes('--mixed')?mixedPacket:syntheticPacket
+const text=JSON.stringify(sample())
 const digest=hash(text)
 const email='owner@example.invalid', id='synthetic-id'
 const mf=new Miniflare({modules:true,script:readFileSync('dist/server/index.js','utf8'),
@@ -43,17 +44,18 @@ try {
   const stored=await (await get()).json()
   assert.equal(stored.digest,digest)
   assert.equal(JSON.stringify(stored.packet),text)
-  const original=syntheticPacket().rows
+  const original=sample().rows
   assert.equal(original[0].date,original[1].date)
   assert.equal(original[0].amount,original[1].amount)
   assert.notEqual(original[0].status,original[1].status)
-  const changed=syntheticPacket()
+  const changed=sample()
   ;[changed.rows[0].id,changed.rows[1].id]=[original[1].id,original[0].id]
   assert.equal((await post('import',JSON.stringify(changed))).status,400)
   assert.equal((await (await post('import',text)).json()).duplicate,true)
   assert.deepEqual((await (await get()).json()).packet.rows,original)
   assert.equal(await (await get('/')).text(),landing)
   assert.equal((await get('/api/state')).status,404)
+  assert.equal((await get('/api/personal',{...credentials,'oai-authenticated-user-id':'other'})).status,403)
   assert.equal((await post('undo',null)).status,200)
   assert.equal((await (await get()).json()).packet,null)
   assert.equal(await (await get('/')).text(),landing)
@@ -61,6 +63,6 @@ try {
   assert.equal((await post('import',text)).status,409)
   assert.equal((await (await get()).json()).packet,null)
   const history=await db.prepare('SELECT content FROM personal_chunks ORDER BY part').all()
-  assert.deepEqual(JSON.parse(history.results.map(r=>r.content).join('')).rows,original)
+  assert.equal(history.results.map(r=>r.content).join(''),text)
   console.log('PASS private snapshot pin, digest, denials, concurrent import, isolated replay, rollback and stale rejection')
 } finally {await mf.dispose()}

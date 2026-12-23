@@ -19,7 +19,7 @@ export function inspectPacket(packet) {
     return BigInt(whole+fraction.padEnd(12,'0'))*(s.startsWith('-')?-1n:1n)
   }
   exact(packet,'schema asOf accounts rows positions positionTotals')
-  requireOK(packet.schema===2 && date(packet.asOf))
+  requireOK([2,3].includes(packet.schema) && date(packet.asOf))
   for (const list of [packet.accounts,packet.rows,packet.positions,packet.positionTotals])
     requireOK(Array.isArray(list))
   requireOK(packet.accounts.length>0 && packet.accounts.length<=99)
@@ -71,7 +71,7 @@ export function inspectPacket(packet) {
   for (const p of packet.positions) {
     exact(p,'date broker instrument currency units value')
     const key=group(p)
-    const id=key+'/'+p.instrument
+    const id=p.broker+'/'+p.instrument
     requireOK(match(p.instrument,/^S[0-9]{3}$/) && !positions.has(id))
     requireOK(decimal(p.units)>0n)
     const value=decimal(p.value)
@@ -83,7 +83,36 @@ export function inspectPacket(packet) {
     totals.set(key,t)
   }
   const released = new Set()
+  requireOK(packet.schema===2 || packet.positionTotals.length>0)
   for (const target of packet.positionTotals) {
+    if (packet.schema===3) {
+      exact(target,'date broker currency count groups stock navCash nav released')
+      group(target)
+      requireOK(!released.has(target.broker) && target.released===true &&
+        Array.isArray(target.groups) && target.groups.length>0 && target.groups.length<=5)
+      released.add(target.broker)
+      let count=0, stock=0n, trade=0n
+      const seen=new Set(), unit=decimal('1')
+      for (const g of target.groups) {
+        exact(g,'currency count value settled trade rate rateDate')
+        const key=group({broker:target.broker,date:target.date,currency:g.currency})
+        const t=totals.get(key)||{count:0,value:0n}
+        const settled=decimal(g.settled), cash=decimal(g.trade), rate=decimal(g.rate)
+        requireOK(!seen.has(g.currency) && g.rateDate===target.date && rate>0n &&
+          (g.currency!==target.currency || rate===unit) &&
+          g.count===t.count && decimal(g.value)===t.value && cash>=0n && settled>=0n)
+        // Each rate is base per native unit on this release date. Keep the
+        // full product scale. No cent tolerance, FX lookup or balancing entry.
+        stock+=t.value*rate
+        trade+=cash*rate
+        count+=t.count
+        seen.add(g.currency)
+        totals.delete(key)
+      }
+      requireOK(count===target.count && stock===decimal(target.stock)*unit &&
+        trade===decimal(target.navCash)*unit && stock+trade===decimal(target.nav)*unit)
+      continue
+    }
     exact(target,'date broker currency count value cash nav released')
     const key=group(target),t=totals.get(key)||{count:0,value:0n}
     const cash=decimal(target.cash)

@@ -11,3 +11,16 @@ export function syntheticPacket(){
     positionTotals:[{...base,count:1,value:'1.1',cash:'0.9',nav:'2.00',released:true},
       {...base,broker:'Tiger',date:'2026-01-03',count:0,value:'0',cash:'1',nav:'1',released:true}]}
 }
+
+export function mixedPacket() {
+  const packet=syntheticPacket()
+  packet.schema=3
+  const [first,next]=packet.positionTotals
+  packet.positions.push({...packet.positions[0],instrument:'S002',units:'2',currency:'USD',value:'4.000'})
+  packet.positionTotals=[{broker:first.broker,date:first.date,currency:'SGD',count:2,stock:'6.5',navCash:'2.25',nav:'8.75',released:true,groups:[
+    {currency:'SGD',count:1,value:'1.1',trade:'0.9',settled:'0.9',rate:'1',rateDate:first.date},
+    {currency:'USD',count:1,value:'4',trade:'1.00',settled:'0.8',rate:'1.35',rateDate:first.date}]},
+    {broker:next.broker,date:next.date,currency:'USD',count:0,stock:'0',navCash:'1',nav:'1',released:true,groups:[
+      {currency:'USD',count:0,value:'0',trade:'1',settled:'1',rate:'1',rateDate:next.date}]}]
+  return packet
+}

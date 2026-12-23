@@ -69,14 +69,29 @@ function summary(packet,parent=main,holdingsOnly=false) {
     const card=element(parent,'section')
     element(card,'h2',t.broker+' · '+t.currency)
     element(card,'p','Published holdings as of '+t.date)
-    line(card,'Positions',t.value)
-    line(card,'Cash',t.cash)
-    line(card,'NAV',t.nav)
-    const details=element(card,'details')
-    element(details,'summary',t.count+' positions')
-    for (const p of packet.positions)
-      if (p.broker===t.broker && p.currency===t.currency && p.date===t.date)
-        line(details,p.instrument+' · '+p.units+' units',p.value)
+    line(card,'NAV · '+t.currency,t.nav)
+    if (t.groups) {
+      line(card,'Shares · '+t.currency,t.stock)
+      line(card,'Cash in NAV · '+t.currency,t.navCash)
+      element(card,'p','NAV uses trade-date cash. Settled cash is shown separately.')
+    }
+    for (const group of t.groups??[t]) {
+      const nativeGroup=element(card,'div')
+      element(nativeGroup,'h3',group.currency+' balances')
+      line(nativeGroup,'Positions',group.value)
+      if (t.groups) {
+        line(nativeGroup,'Trade-date cash',group.trade)
+        line(nativeGroup,'Settled cash',group.settled)
+      } else line(nativeGroup,'Cash',group.cash)
+      if(group.currency!==t.currency)
+        element(nativeGroup,'p','1 '+group.currency+' = '+group.rate+' '+t.currency+' · '+group.rateDate)
+      if (!group.count) continue
+      const details=element(nativeGroup,'details')
+      element(details,'summary',group.count+(group.count===1?' position':' positions'))
+      for (const p of packet.positions)
+        if (p.broker===t.broker && p.currency===group.currency && p.date===t.date)
+          line(details,p.instrument+' · '+p.units+' units',p.value)
+    }
   }
 }
 

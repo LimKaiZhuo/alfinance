@@ -6,7 +6,7 @@ import subprocess
 from playwright.sync_api import sync_playwright, expect
 
 sample = subprocess.check_output(['node', '--input-type=module', '-e',
-    'import {syntheticPacket} from "./test/synthetic-packet.mjs"; process.stdout.write(JSON.stringify(syntheticPacket()))'])
+    'import {mixedPacket} from "./test/synthetic-packet.mjs"; process.stdout.write(JSON.stringify(mixedPacket()))'])
 calls = []
 stored = {}
 files = {'/':'public/personal.html','/personal.html':'public/personal.html','/personal.js':'public/personal.js',
@@ -92,6 +92,9 @@ with sync_playwright() as pw:
     click('Undo check')
     expect(page.get_by_text('2 entries · 0 checked this session')).to_be_visible()
     click('Holdings')
+    for label in ['SGD balances','1 USD = 1.35 SGD · 2026-01-02','NAV · SGD','8.75']:
+        expect(page.get_by_text(label,exact=True)).to_be_visible()
+    assert page.get_by_text('USD balances',exact=True).count()==2
     expect(page.locator('section')).to_have_count(2)
     for width in (320,380,749,827,1280):
         page.set_viewport_size({'width':width,'height':860})

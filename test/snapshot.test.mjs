@@ -88,3 +88,35 @@ test('Personal API remains closed without a separately verified Site-specific ow
     assert.equal(res.status,403)
   }
 })
+
+import {mixedPacket} from './synthetic-packet.mjs'
+test('Each published broker independently reconciles native holdings and cash to its dated base NAV',()=>{
+  const clean=mixedPacket()
+  assert.equal(inspectPacket(clean),JSON.stringify(clean))
+  for(const change of [
+    (p,t,g)=>g.rateDate=p.asOf,
+    (p,t,g)=>g.rate='1.350000000001',
+    (p,t,g)=>g.rate='1.3500000000001',
+    (p,t,g)=>g.rate='0',
+    (p,t,g)=>g.rate='-1',
+    (p,t,g)=>g.settled='-1',
+    (p,t,g)=>g.trade=g.settled,
+    (p,t,g)=>{t.stock='6.51';t.navCash='2.24'},
+    (p,t,g)=>delete g.rate,
+    (p,t,g)=>g.memo='canary',
+    (p,t,g)=>t.groups.push(g),
+    (p,t,g)=>t.groups.pop(),
+    (p,t,g)=>t.groups[0].rate='2',
+    (p,t,g)=>t.count++,
+    (p,t,g)=>t.nav='8.750000000001',
+    (p,t,g)=>t.date=p.asOf,
+    (p,t,g)=>p.positions[1].instrument=p.positions[0].instrument,
+    (p,t,g)=>p.positionTotals[1].broker=t.broker,
+    (p,t,g)=>p.positions[1].currency='EUR',
+    (p,t,g)=>p.schema=2
+  ]) {
+    const p=mixedPacket(),t=p.positionTotals[0]
+    change(p,t,t.groups[1])
+    assert.throws(()=>inspectPacket(p))
+  }
+})
