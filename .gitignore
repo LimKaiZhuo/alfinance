@@ -13,3 +13,12 @@ dist/
 *.afjson
 *.afbackup
 *.afkey
+*.pdf
+*.PDF
+*.db
+*.db-*
+*.sqlite3*
+*.key
+*.pem
+*.private.*
+*.afstage
