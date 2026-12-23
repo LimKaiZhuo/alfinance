@@ -27,7 +27,8 @@ def bookmark(browser,url):
         page.set_viewport_size(dict(width=width,height=860))
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not calls
-    page.get_by_role('link',name='Open fictional demo').click()
+    assert page.locator('a[href="/demo"]').count()==0
+    page.goto(url+'demo')  # local test server only
     expect(page.locator('.brand .demo-flag')).to_have_text('Demo')
     for width in (320,360,380,749,827,900,1280):
         page.set_viewport_size(dict(width=width,height=860))
@@ -41,7 +42,7 @@ def bookmark(browser,url):
     assert calls==[url+'api/state']
     expect(page.locator('main')).not_to_contain_text('S$')
     page.close()
-    print('PASS empty bookmark and legacy links, no ledger requests, explicit demo and exit')
+    print('PASS empty bookmark and legacy links, no ledger requests, isolated fixture and exit')
 
 def exercise(browser, url):
     page = browser.new_page(viewport=dict(width=380, height=872), has_touch=True)

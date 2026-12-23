@@ -12,6 +12,6 @@
     "test": "node --test test/*.test.mjs",
     "test:ui": "python test/browser.py",
     "build": "node worker/build.mjs",
-    "pretest": "node worker/build.mjs"
+    "pretest": "node worker/build.mjs && node test/build-fixtures.mjs"
   }
 }

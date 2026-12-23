@@ -1,4 +1,4 @@
-// Optional released-bundle check, with local emulators and ephemeral keys only.
+// Optional test-only historical audit check, with local emulators and ephemeral keys only.
 // Install the documented Miniflare version in a disposable test checkout.
 import {Miniflare} from 'miniflare'
 import {readFileSync,mkdtempSync} from 'node:fs'
@@ -10,7 +10,7 @@ const root=process.cwd()
 mkdirSync('.local',{recursive:true})
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const migration = readFileSync(root+'/drizzle/0000_pilot.sql','utf8')
-const bundle = readFileSync(root+'/dist/server/index.js','utf8')
+const bundle = readFileSync(root+'/dist/test/index.js','utf8')
 const work=mkdtempSync('.local/worker-')
 const owner='fictional@example.invalid'
 const config={modules:true,script:bundle,compatibilityDate:'2025-10-01',d1Databases:['DB'],r2Buckets:['BUCKET'],d1Persist:resolve(work,'d1'),r2Persist:resolve(work,'r2'),bindings:{PILOT_OWNER:owner,FICTIONAL_PILOT:'owner-only'}}

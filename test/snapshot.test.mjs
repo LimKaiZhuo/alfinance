@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs'
+import {mkdtempSync,readdirSync,rmSync,readFileSync,writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {inspectPacket} from '../src/snapshot.mjs'
@@ -45,6 +45,13 @@ test('Offline CLI generates stable keyed row IDs, verifies recovery and never ec
   const first=run(['prepare',key,out,out],sample)
   assert.equal(first.status,0)
   assert.ok(!first.stdout.includes('opening')&&!first.stdout.includes('nav'))
+  const before=readdirSync(dir)
+  const sealed=['seal',key,dir+'/sealed']
+  assert.notEqual(run([...sealed,dir+'/plaintext'],sample).status,0)
+  assert.equal(run(sealed,sample).stdout,first.stdout)
+  assert.notEqual(run(sealed,sample).status,0)
+  assert.deepEqual(readdirSync(dir).filter(p=>!before.includes(p)),['sealed.afbackup'])
+  assert.equal(run(['verify',key,dir+'/sealed.afbackup']).stdout,first.stdout)
   const packet=readFileSync(out+'.afjson','utf8')
   assert.ok(!packet.includes('sourceKey'))
   assert.notEqual(JSON.parse(packet).rows[0].id,sample.rows[0].sourceKey)

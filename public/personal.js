@@ -244,4 +244,4 @@ document.addEventListener('visibilitychange',()=>{
   else location.reload()
 })
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
-start().catch(()=>lock('Personal access is locked or unavailable. No demo records appear here.'))
+start().catch(()=>lock('Personal access is locked or unavailable.'))

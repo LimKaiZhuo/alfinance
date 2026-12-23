@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import worker from '../dist/server/index.js'
+import worker from '../dist/test/index.js'
 
 const origin='https://pilot.example.invalid'
 const email='owner@example.invalid'
@@ -195,7 +195,7 @@ test('The default and old personal bookmarks remain empty with saved examples',a
     assert.match(res.headers.get('cache-control'),/no-store/)
     const html=await res.text()
     assert.match(html,/Awaiting real-data import/)
-    assert.match(html,/href="\/demo"/)
+    assert.doesNotMatch(html,/href="\/demo"/)
     assert.doesNotMatch(html,/<script|S\$|api\/state|api\/personal|Juniper Cafe|type="file"/)
   }
   assert.equal((await p.get('/api/personal')).status,403)

@@ -56,7 +56,8 @@ try {
       report(text,mode==='verify' && output==='--owner-totals')
     }
     else {
-      check(mode==='prepare' && target && output && !process.stdin.isTTY)
+      const sealed=mode==='seal'
+      check(target && !process.stdin.isTTY && (sealed ? process.argv.length===5 : mode==='prepare' && output))
       const chunks=[]
       let length=0
       for await (const chunk of process.stdin) {
@@ -81,7 +82,7 @@ try {
       check(unpack(backup,key)===text)
       save(target+'.afbackup',backup)
       check(unpack(readFileSync(target+'.afbackup'),key)===text)
-      save(output+'.afjson',text)
+      if (!sealed) save(output+'.afjson',text)
       report(text)
     }
   }
