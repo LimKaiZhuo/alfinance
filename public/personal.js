@@ -7,6 +7,7 @@ function lock(message='Verification required. Reopen the personal ledger.') {
   selecting=false
   main.replaceChildren()
   status.textContent=message
+  button(main,'Reload ledger',()=>location.reload())
 }
 function element(parent,tag,text='',className='') {
   const item=document.createElement(tag)
@@ -28,6 +29,11 @@ function button(parent,title,action) {
     try {await action()} catch {lock('Unable to verify the operation. Reload to check before retrying.')}
   }
 }
+function control(parent,title,action) {
+  const b=element(parent,'button',title,'outline')
+  b.onclick=action
+  return b
+}
 const cents=n=>(n/100).toLocaleString('en-SG',{minimumFractionDigits:2,maximumFractionDigits:2})
 async function checksum(text) {
   const result=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
@@ -42,10 +48,10 @@ async function api(path='',digest,body) {
   if (opened!==epoch || document.hidden) throw Error()
   return result
 }
-function summary(packet) {
+function summary(packet,parent=main,holdingsOnly=false) {
   const account=new Map()
-  for (const a of packet.accounts) {
-    const card=element(main,'section')
+  for (const a of holdingsOnly?[]:packet.accounts) {
+    const card=element(parent,'section')
     element(card,'h2',a.bank+' · '+a.alias+' · '+a.currency)
     element(card,'p','Statement coverage · '+a.coverageStart+' to '+a.coverageEnd)
     for (const k of ['opening','credits','debits','closing']) line(card,k[0].toUpperCase()+k.slice(1),cents(a[k]))
@@ -56,10 +62,11 @@ function summary(packet) {
     element(details,'summary',a.count+' entries')
     account.set(a.alias,details)
   }
-  for (const r of packet.rows)
+  if (!holdingsOnly) for (const r of packet.rows)
     line(account.get(r.alias),r.date+' · '+r.category+' · '+r.status+' · '+r.id.slice(0,8),cents(r.amount))
+  if (!packet.positionTotals.length) element(parent,'p','No published holdings in this snapshot.')
   for (const t of packet.positionTotals) {
-    const card=element(main,'section')
+    const card=element(parent,'section')
     element(card,'h2',t.broker+' · '+t.currency)
     element(card,'p','Published holdings as of '+t.date)
     line(card,'Positions',t.value)
@@ -72,6 +79,121 @@ function summary(packet) {
         line(details,p.instrument+' · '+p.units+' units',p.value)
   }
 }
+
+function entries(parent,packet,review,checked) {
+  const card=element(parent,'section')
+  element(card,'h2',review?'Review source decisions':'Ledger entries')
+  if (review) element(card,'p','Check each row against your source. Checkmarks last until reload. Imported categories and review codes stay unchanged.')
+  const filters=element(card,'div','','filters')
+  const pick=(title,options)=>{
+    const label=element(filters,'label',title)
+    const select=element(label,'select')
+    select.add(new Option('All',''))
+    for (const option of [...new Set(options)].sort()) select.add(new Option(option,option))
+    select.onchange=()=>{limit=30; render()}
+    return select
+  }
+  const account=pick('Account',packet.accounts.map(a=>a.alias))
+  const month=pick('Month',packet.rows.map(r=>r.date.slice(0,7)))
+  const category=pick('Category',packet.rows.map(r=>r.category))
+  const statusFilter=pick('Review code',packet.rows.map(r=>r.status))
+  const result=element(card,'div')
+  let limit=30
+  function render() {
+    const rows=packet.rows.filter(r=>(!account.value||r.alias===account.value)&&
+      r.date.startsWith(month.value)&&(!category.value||r.category===category.value)&&
+      (!statusFilter.value||r.status===statusFilter.value))
+    result.replaceChildren()
+    if (!rows.length) {element(result,'p','No entries match these filters.'); return}
+    const count=element(result,'p')
+    const recount=()=>count.textContent=rows.length+' entries'+(review?' · '+rows.filter(r=>checked.has(r.id)).length+' checked this session':'')
+    recount()
+    for (const r of rows.slice(0,limit)) {
+      const item=element(result,'details','','record')
+      const title=element(item,'summary')
+      const label=()=>{title.textContent=(checked.has(r.id)?'✓ ':'')+r.date+' · '+r.alias+' · SGD '+cents(r.amount)
+        element(title,'small',r.category+' · '+r.status+' · '+r.id.slice(0,8))}
+      label()
+      element(item,'small','Full row ID')
+      element(item,'code',r.id)
+      if (review) {
+        const toggle=control(item,checked.has(r.id)?'Undo check':'Mark checked',()=>{
+          if (checked.has(r.id)) checked.delete(r.id)
+          else checked.add(r.id)
+          toggle.textContent=checked.has(r.id)?'Undo check':'Mark checked'
+          label()
+          recount()
+        })
+      }
+    }
+    if (rows.length>limit) control(result,'Show more',()=>{limit+=30;render()})
+  }
+  render()
+}
+
+function workspace(packet,digest) {
+  const tabs=element(main,'div','','tabs')
+  tabs.setAttribute('role','group')
+  tabs.setAttribute('aria-label','Ledger sections')
+  const view=element(main,'div')
+  const checked=new Set()
+  const pages={
+    Home:()=>summary(packet,view),
+    Ledger:()=>entries(view,packet,false,checked),
+    Review:()=>entries(view,packet,true,checked),
+    Holdings:()=>summary(packet,view,true),
+    Backup:()=>{
+      const card=element(view,'section')
+      element(card,'h2','Import and recovery')
+      element(card,'p','One snapshot is active. Keep its encrypted backup and original report separate from the recovery key.')
+      element(card,'small','Snapshot SHA-256')
+      element(card,'p',digest)
+      element(card,'p','Restore the encrypted version offline first. Compare its restored .afjson here. This check stays on your device and never needs a key.')
+      control(card,'Check restored copy',()=>{
+        main.replaceChildren()
+        status.textContent='Select the restored .afjson for a local comparison.'
+        selecting=true
+        const picker=element(main,'input')
+        picker.type='file'
+        picker.accept='.afjson'
+        picker.setAttribute('aria-label','Restored copy')
+        picker.onchange=async()=>{
+          const file=picker.files[0]
+          if (!file) return
+          const opened=epoch
+          selecting=false
+          let ok=false
+          try {
+            if (file.size<=maxPacket && file.name.endsWith('.afjson')) {
+              const bytes=await file.arrayBuffer()
+              const hash=await crypto.subtle.digest('SHA-256',bytes)
+              ok=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')===digest
+            }
+          } catch {}
+          if (opened!==epoch || document.hidden) return
+          lock(ok?'Restored copy matches the snapshot you opened.':'Copy unavailable or different. Nothing was imported.')
+        }
+        control(main,'Cancel',()=>location.reload())
+      })
+      const undo=element(view,'section')
+      element(undo,'h2','Rollback')
+      button(undo,'Review rollback',async()=>{
+        element(undo,'p','Hide this entire import from the active ledger. Its protected history will be retained.')
+        button(undo,'Confirm rollback',async()=>{await api('/undo',digest); location.reload()})
+      })
+    }
+  }
+  for (const [name,render] of Object.entries(pages)) {
+    const tab=control(tabs,name,()=>{
+      for(const b of tabs.children) b.setAttribute('aria-pressed',String(b===tab))
+      view.replaceChildren()
+      render()
+      window.scrollTo(0,0)
+    })
+    tab.className=''
+  }
+  tabs.firstElementChild.click()
+}
 async function start(expected) {
   const opened=epoch
   const {packet,digest,ready}=await api()
@@ -79,12 +201,7 @@ async function start(expected) {
     if (await checksum(inspectPacket(packet))!==digest || (expected && expected!==digest) || opened!==epoch) throw Error()
     main.replaceChildren()
     status.textContent='Verified snapshot · As of '+packet.asOf+' · '+packet.rows.length+' entries'
-    summary(packet)
-    element(main,'p','Snapshot SHA-256 · '+digest)
-    button(main,'Review rollback',async()=>{
-      element(main,'p','Hide this entire import from the active ledger. Its protected history will be retained.')
-      button(main,'Confirm rollback',async()=>{await api('/undo',digest); location.reload()})
-    })
+    workspace(packet,digest)
     return
   }
   if (!ready || expected) {

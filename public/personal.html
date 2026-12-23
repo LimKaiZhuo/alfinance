@@ -11,14 +11,27 @@
     section{margin-bottom:1rem;padding:1.2rem;background:var(--sheet);border:1px solid var(--line);border-radius:18px}
     input[type=file]{width:100%;height:auto;min-height:44px;max-width:100%;margin:1rem 0}button{border-radius:2rem;min-height:44px}
     .spread{padding:.7rem 0;border-bottom:1px solid var(--line);gap:1rem;flex-wrap:wrap}
-    #status{color:var(--jade)}details{margin-top:1rem}summary{cursor:pointer}
+    #status{color:var(--jade)}details{margin-top:1rem}summary{cursor:pointer;min-height:44px}
+    .tabs{display:flex;position:sticky;top:0;background:#f6f5ee;padding:6px 0 12px;z-index:1}
+    .tabs button{flex:1;color:var(--jade);font-size:clamp(12px,3.3vw,15px)}
+    .tabs [aria-pressed=true]{background:var(--jade);color:white}
+    .filters{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));margin:14px 0}
+    .filters label{color:var(--muted);font-size:14px}
+    select{width:100%;font:inherit;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:6px}
+    .record{border-top:1px solid var(--line);padding:10px 0;margin:0}
+    .record summary{list-style-position:inside;font-weight:550}
+    .record small{font-size:14px}
+    .record code{display:block;overflow-wrap:anywhere;margin:12px 0}
+    #content section h2{margin-bottom:12px}
+    #content button.outline{padding:8px 16px}
+    @media(min-width:740px){#ledger .narrow{max-width:920px}.filters{grid-template-columns:repeat(4,minmax(0,1fr))}}
   </style>
   <script type="module" src="/personal.js"></script>
 </head>
 <body>
   <header><div class="wrap"><a class="brand" href="/"><img alt="" src="/seal.svg">alfinance</a>
   <span>Owner only</span></div></header>
-  <main class="wrap"><div class="narrow">
+  <main class="wrap" id="ledger"><div class="narrow">
     <h1>Personal ledger</h1>
     <p id="status" role="status">Checking private access…</p>
     <div id="content"></div>
