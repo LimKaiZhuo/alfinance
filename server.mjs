@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { openApp } from './src/app.mjs'
 
 const assets = new Map([
-  ['index.html','text/html'],['main.js','text/javascript'],['style.css','text/css'],
+  ['index.html','text/html'],['demo.html','text/html'],['main.js','text/javascript'],['style.css','text/css'],
   ...['alfie','wash','birds','seal'].map(name=>[name+'.svg','image/svg+xml'])
 ])
 
@@ -27,9 +27,9 @@ export function localServer(app) {
     }
     try {
       if (req.headers.host !== host) return send(403,{error:'Local access only'})
-      const asset = path === '/' ? 'index.html' : path.slice(1)
+      const asset = path === '/' || path === '/personal.html' ? 'index.html' : path === '/demo' ? 'demo.html' : path.slice(1)
       if (req.method === 'GET' && assets.has(asset)) {
-        if (asset === 'index.html')
+        if (asset === 'index.html' || asset === 'demo.html')
           res.setHeader('Set-Cookie',owner+'; HttpOnly; SameSite=Strict; Path=/')
         return send(200,readFileSync(new URL('./public/'+asset,import.meta.url)),assets.get(asset))
       }
@@ -74,7 +74,7 @@ if (import.meta.main) {
   if (!empty) seedDemo(app)
   const server = localServer(app)
   server.listen(Number(process.env.PORT ?? (empty ? 3211 : 3210)), '127.0.0.1', () => {
-    console.log('Local fictional data at http://127.0.0.1:'+server.address().port+'   '+directory)
+    console.log('Local ledger available at http://127.0.0.1:'+server.address().port+'   '+directory)
   })
   server.on('close',app.close)
 }

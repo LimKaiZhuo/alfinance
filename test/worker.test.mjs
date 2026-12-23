@@ -51,7 +51,7 @@ test('Owner required for shell, assets, API and committed R2 files, including af
   const {state}=await p.run(cmd('receipt'))
   for (const headers of [{},{...owner,'oai-authenticated-user-email':'other@example.invalid'},
     {'oai-authenticated-user-email':email},{'oai-authenticated-user-id':'synthetic-owner'}]) {
-    for (const path of ['/','/main.js','/api/state','/api/files/'+state.receipts[0].digest]) {
+    for (const path of ['/','/demo','/personal.html','/main.js','/api/state','/api/files/'+state.receipts[0].digest]) {
       const response=await p.get(path,headers)
       assert.equal(response.status,403)
       assert.match(response.headers.get('cache-control'),/no-store/)
@@ -77,7 +77,7 @@ test('Worker only accepts fixed examples, no raw records or arbitrary files',asy
   assert.equal(p.objects.size,0)
   assert.equal((await p.get('/api/files/'+'0'.repeat(64))).status,404)
   assert.equal((await p.get('/fixtures/uob.json')).status,404)
-  assert.match(await (await p.get('/')).text(),/Fictional data/)
+  assert.match(await (await p.get('/demo')).text(),/Fictional demo/)
 })
 
 test('Receipt first, parallel retries, two equal amounts, exact link, reload, undo and stale denial',async t=>{
@@ -166,7 +166,7 @@ test('Pinning switches the entry point and disables all earlier sample paths',as
     assert.equal((await p.get(path,{})).status,403)
     assert.equal((await p.get(path,{...owner,'oai-authenticated-user-id':'other'})).status,403)
   }
-  for (const path of ['/main.js','/api/state',file]) assert.equal((await p.get(path)).status,404)
+  for (const path of ['/demo','/main.js','/api/state',file]) assert.equal((await p.get(path)).status,404)
   assert.equal((await p.post(cmd('receipt'))).status,404)
   assert.equal((await p.get('/api/personal')).status,503) // Missing personal tables, no sample fallback.
 })
@@ -181,4 +181,24 @@ test('Broken event history fails closed',async t=>{
     return {results:results.slice(1)}
   }})}}}
   assert.equal((await p.get()).status,503)
+})
+
+test('The default and old personal bookmarks remain empty with saved examples',async t=>{
+  const p=pilot(t)
+  await p.run(cmd('receipt'))
+  await p.run(cmd('statement'))
+  const before=await (await p.get()).json()
+  assert.equal(before.audit.length,2)
+  for(const path of ['/','/personal.html']) {
+    const res=await p.get(path)
+    assert.equal(res.status,200)
+    assert.match(res.headers.get('cache-control'),/no-store/)
+    const html=await res.text()
+    assert.match(html,/Awaiting real-data import/)
+    assert.match(html,/href="\/demo"/)
+    assert.doesNotMatch(html,/<script|S\$|api\/state|api\/personal|Juniper Cafe|type="file"/)
+  }
+  assert.equal((await p.get('/api/personal')).status,403)
+  assert.match(await (await p.get('/demo')).text(),/Exit demo/)
+  assert.deepEqual((await (await p.get()).json()).audit,before.audit)
 })

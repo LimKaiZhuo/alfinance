@@ -3,24 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>alfinance</title>
+  <title>Personal ledger · Alfinance</title>
   <link rel="icon" href="/seal.svg">
   <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/main.js"></script>
 </head>
 <body>
   <header><div class="wrap">
-    <a class="brand" href="#home"><img alt="" src="/seal.svg">alfinance</a>
-    <nav aria-label="Main"></nav>
-    <div class="tools">
-      <a class="sample" href="#add">Fictional data</a>
-      <a class="avatar" aria-label="Activity history" href="#history"><img alt="Alfie" src="/alfie.svg"></a>
-    </div>
+    <a class="brand" href="/"><img alt="" src="/seal.svg">alfinance</a>
+    <span class="verified">Owner only</span>
   </div></header>
-  <div id="problem" class="wrap" role="alert" tabindex="-1" hidden>
-    <span></span><button class="outline">Reload</button>
-  </div>
-  <main class="wrap" tabindex="-1">Opening ledger…</main>
-  <div id="notice" role="status"></div>
+  <main class="wrap waiting">
+    <div class="hero">
+      <div aria-hidden="true" class="scape"><i></i></div>
+      <div class="intro">
+        <h1>Personal ledger</h1>
+        <p class="pill amber" role="status">Awaiting real-data import</p>
+      </div>
+    </div>
+    <div class="pair">
+      <section>
+        <h2>UOB transactions</h2>
+        <p>No personal transactions have been imported. Your balance and statement dates will appear here after reconciliation.</p>
+      </section>
+      <section>
+        <h2>Holdings</h2>
+        <p>No portfolio has been imported. Each broker’s holdings will show their own reporting date.</p>
+      </section>
+    </div>
+    <section>
+      <h2>Import status</h2>
+      <p>Import is locked while access and source checks are pending. Keep statements and receipts on your device.</p>
+      <a class="text" href="/">Refresh status <span aria-hidden="true">↻</span></a>
+    </section>
+    <aside>
+      <h2>Optional demo</h2>
+      <p>Explore the app with fictional records. Demo activity stays separate from your personal ledger.</p>
+      <a class="text" href="/demo">Open fictional demo <span aria-hidden="true">→</span></a>
+    </aside>
+  </main>
 </body>
 </html>

@@ -9,8 +9,8 @@ const read = path => readFileSync(path, 'utf8')
 const fixtures = {receipt:read('fixtures/receipt.svg'), statement:read('fixtures/uob.json')}
 const media = {html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'}
 const assets = {}
-for (const name of ['index.html','personal.html','personal.js','main.js','style.css','alfie.svg','wash.svg','birds.svg','seal.svg']) {
-  assets[name==='index.html'?'/':'/'+name] = [read('public/'+name),media[name.split('.').pop()]]
+for (const name of ['index.html','demo.html','personal.html','personal.js','main.js','style.css','alfie.svg','wash.svg','birds.svg','seal.svg']) {
+  assets[name==='index.html'?'/':name==='demo.html'?'/demo':'/'+name] = [read('public/'+name),media[name.split('.').pop()]]
 }
 assets['/snapshot.mjs']=[read('src/snapshot.mjs'),'text/javascript']
 const projections = {}

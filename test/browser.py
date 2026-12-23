@@ -12,13 +12,44 @@ proof.mkdir(parents=True, exist_ok=True)
 Path('.local').mkdir(exist_ok=True)
 
 
+def bookmark(browser,url):
+    page=browser.new_page(viewport=dict(width=360,height=800),has_touch=True)
+    page.set_default_timeout(4000)
+    calls=[]
+    page.on('request',lambda req: calls.append(req.url) if '/api/' in req.url else None)
+    for path in ('','#portfolio','personal.html'):
+        page.goto(url+path)
+        expect(page.get_by_role('status')).to_have_text('Awaiting real-data import')
+        expect(page.locator('h1')).to_have_text('Personal ledger')
+        expect(page.locator('body')).not_to_contain_text('S$')
+        assert page.locator('script,input').count()==0
+    for width in (320,380,749,827,1280):
+        page.set_viewport_size(dict(width=width,height=860))
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    assert not calls
+    page.get_by_role('link',name='Open fictional demo').click()
+    expect(page.locator('.brand .demo-flag')).to_have_text('Demo')
+    for width in (320,360,380,749,827,900,1280):
+        page.set_viewport_size(dict(width=width,height=860))
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+    expect(page.locator('nav .portfolio')).to_be_visible()
+    page.locator('nav .portfolio').click()
+    expect(page.locator('main')).to_contain_text('Read-only snapshot')
+    page.get_by_role('link',name='Exit demo').click()
+    expect(page.get_by_role('status')).to_have_text('Awaiting real-data import')
+    page.reload()
+    assert calls==[url+'api/state']
+    expect(page.locator('main')).not_to_contain_text('S$')
+    page.close()
+    print('PASS empty bookmark and legacy links, no ledger requests, explicit demo and exit')
+
 def exercise(browser, url):
     page = browser.new_page(viewport=dict(width=380, height=872), has_touch=True)
     page.set_default_timeout(4000)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('requestfailed', lambda request: errors.append(request.url))
-    page.goto(url)
+    page.goto(url + 'demo')
 
     def navigate(screen):
         page.locator(f'nav a.{screen}').click()
@@ -129,7 +160,7 @@ def exercise(browser, url):
 
 def home_coverage(browser, url):
     page = browser.new_page(viewport=dict(width=380, height=872))
-    page.goto(url)
+    page.goto(url + 'demo')
     state = page.request.get(url + 'api/state').json()
     picker = page.get_by_role('combobox', name='Account and statement period')
     expect(page.locator('h1')).to_have_text('S$4,218.10')
@@ -172,7 +203,7 @@ def home_coverage(browser, url):
 
 def review_regressions(browser, url):
     page = browser.new_page(viewport=dict(width=380, height=872))
-    page.goto(url)
+    page.goto(url + 'demo')
     state = page.request.get(url + 'api/state').json()
     # Exercise an alternate statement locator without adding an import route.
     state['receipts'][0].update(merchant='Garden Delights', id='AX-900')
@@ -195,7 +226,7 @@ def review_regressions(browser, url):
     page.locator('nav .review').click()
     page.get_by_text('Choose a category').click()
     expect(page.locator('.source')).to_contain_text('UOB •• 9631')
-    page.goto(url + '#case/' + match['id'])
+    page.goto(url + 'demo#case/' + match['id'])
     expect(page.locator('.receiptPaper img')).to_have_attribute('alt', 'Garden Delights receipt AX-900')
     candidate = page.locator('label').nth(1)
     for detail in ('UOB •• 9631', 'Page 9 · Row 2 · JC-1806', '18 Jun 2026', 'Unclassified'):
@@ -243,7 +274,7 @@ def review_regressions(browser, url):
     expect(page.get_by_role('button', name='Undo link')).to_be_enabled()
     page.close()
     page = browser.new_page()
-    page.goto(url + '#add')
+    page.goto(url + 'demo#add')
     page.route('**/api/actions', lambda route: route.fulfill(status=403,json={'error':'Denied'}))
     page.locator('[data-action=receipt]').click()
     expect(page.get_by_role('alert')).to_be_visible()
@@ -263,6 +294,7 @@ with TemporaryDirectory(dir='.local') as work:
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
             exercise(browser, url)
+            bookmark(browser, url)
             home_coverage(browser, url)
             review_regressions(browser, url)
             browser.close()

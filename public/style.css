@@ -190,3 +190,14 @@ button:disabled{opacity:.45;cursor:default}
   .scape i{display:none}
   .scape:after{right:6%;width:48px;height:48px}
 }
+
+.waiting .hero h1{font-size:clamp(32px,7vw,56px);margin:0 0 18px}
+.waiting .intro{padding-block:clamp(32px,6vw,64px)}
+.waiting .pill{font-size:14px;margin:0;max-width:100%}
+.waiting .pair p{margin-bottom:0}
+.waiting section p,.waiting aside p{max-width:65ch}
+.waiting aside{padding:24px 4px;border-top:1px solid var(--line);margin-top:26px}
+.waiting aside h2{font-size:22px}
+.brand .demo-flag{border-radius:20px;padding:5px 8px;font:600 12px/1.2 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;letter-spacing:0}
+@media(max-width:380px){.brand:has(.demo-flag){font-size:25px;gap:4px}.tools{gap:6px}}
+@media(max-width:345px){.tools .avatar{display:none}}
