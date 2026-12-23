@@ -200,13 +200,34 @@ function workspace(packet,digest,manualEvidence) {
     Backup:()=>{
       const card=element(view,'section')
       element(card,'h2','Import and recovery')
-      element(card,'p','One snapshot is active. Keep its encrypted backup and original report separate from the recovery key.')
+      element(card,'p','Save the ledger and dated holdings as one .afjson file. It excludes attachments, review checkmarks and audit history.')
+      element(card,'p','The file is readable by anyone with access. Keep it in your restricted Google Drive backup folder. Drive manages encryption. No separate recovery key is needed.')
+      const progress=element(card,'p','This page does not upload to Drive.')
+      progress.setAttribute('aria-live','polite')
+      const download=control(card,'Download backup',async()=>{
+        download.disabled=true
+        progress.textContent='Checking the active snapshot…'
+        try {
+          const live=await api()
+          if (!live.packet || live.digest!==digest) throw Error()
+          const text=inspectPacket(live.packet)
+          if (await checksum(text)!==digest) throw Error()
+          if (!card.isConnected || document.hidden) return
+          const link=document.createElement('a')
+          link.download='Alfinance-'+new Date().toISOString().replace(/[:.]/g,'-')+'.afjson'
+          link.href=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}))
+          link.click()
+          setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+          progress.textContent='Download requested. Save the file privately in Drive. Download it from Drive again to check your copy.'
+          download.disabled=false
+        } catch {lock('Backup unavailable. Reload to verify access and the active snapshot.')}
+      })
       element(card,'small','Snapshot SHA-256')
       element(card,'p',digest)
-      element(card,'p','Restore the encrypted version offline first. Compare its restored .afjson here. This check stays on your device and never needs a key.')
+      element(card,'p','Choose your copy from Drive to check it against this snapshot. This comparison stays on your device and leaves the ledger unchanged.')
       control(card,'Check restored copy',()=>{
         main.replaceChildren()
-        status.textContent='Select the restored .afjson for a local comparison.'
+        status.textContent='Select the .afjson from Drive for a local comparison.'
         selecting=true
         const picker=element(main,'input')
         picker.type='file'
@@ -264,7 +285,7 @@ async function start(expected) {
     return
   }
   selecting=true
-  status.textContent='No active snapshot. Choose only the locally approved .afjson file.'
+  status.textContent='No active snapshot. Select the approved .afjson from your private Drive backup or this device.'
   const picker=element(main,'input')
   picker.type='file'
   picker.accept='.afjson'

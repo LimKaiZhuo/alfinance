@@ -105,6 +105,22 @@ with sync_playwright() as pw:
         for section in ['Ledger','Review','Holdings','Backup','Home']:
             click(section)
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width,section)
+    click('Backup')
+    before=len(calls)
+    with page.expect_download() as download:
+        click('Download backup')
+    assert download.value.suggested_filename.startswith('Alfinance-')
+    assert download.value.suggested_filename.endswith('.afjson')
+    assert download.value.path().read_bytes()==sample
+    assert calls[before:]==[('/api/personal',None)]
+    expect(page.get_by_text('Download requested.',exact=False)).to_be_visible()
+    saved=stored.copy()
+    stored.clear()
+    click('Download backup')
+    expect(page.get_by_role('status')).to_contain_text('Backup unavailable')
+    stored.update(saved)
+    click('Reload ledger')
+    expect(page.get_by_role('status')).to_contain_text('Verified snapshot')
     for data, result in [(sample,'Restored copy matches'),(sample+b' ','Copy unavailable')]:
         click('Backup')
         before=len(calls)

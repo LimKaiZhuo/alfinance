@@ -7,7 +7,7 @@ This is the interface for a trusted adapter running locally on the source machin
 1. Check the original application revision, schema, pending edits, dates, publication state and local permissions without changing the legacy tree. Do not use live investment data without verifying the finalized active release and attestation through the source read model.
 2. Use a consistent read-only SQLite view or the authorized SQLite online backup mechanism into an isolated protected local area. Include committed WAL data. Never copy a live main file alone, force a checkpoint, run schema upgrades, write source sidecars or assume immutable access to a changing store. Stop if a consistent read without legacy changes is unavailable. Record cuts of both stores independently and recheck for intervening changes. Do not export a whole database.
 3. Use canonical bank rows with source lineage. Verify running balances, statement counts, debits, credits, closing and adjacent periods through the existing reconciliation logic. Include complete, nonoverlapping UOB deposit windows only. Exclude cards, other banks, raw documents, free text, counterparties, personal identifiers, payment details, account numbers, credentials, health and insurance evidence. Do not treat predictions as accepted labels. Keep approved rule history, source links, local alias dictionaries and release attestations local. Stop if a field cannot be mapped losslessly.
-4. Allow only separately authorized, device-local read-only diagnostics and encrypted-only staging before live checks. Hold plaintext export and transfer until the independent live owner, signed-out, nonowner and persistence checks pass and an approved restricted encrypted backup destination is available. Keep the owner key outside Drive and the application. If no provider visibility is acceptable, keep all real data local.
+4. Allow only separately authorized, device-local read-only diagnostics and encrypted-only staging before live checks. Hold plaintext export and transfer until the independent live owner, signed-out, nonowner and persistence checks pass and an approved restricted Drive destination is available. Keep device keys and private reports local. If no provider visibility is acceptable, keep all real data local.
 
 ## Source adapter output
 
@@ -44,7 +44,22 @@ KZ applies its source precision checks separately to cash and total. Each permit
 
 After the separate live and backup gates, approve only the checksum independently verified from the authenticated reader. The browser and Worker recheck the arithmetic and the server requires the exact approved checksum. They cannot authenticate the private original publication themselves. Keep the publication and its verification evidence local. Rehearse all three schemas with the local runtime using tools/import-rehearsal.mjs with no flag, --mixed and --rounded. A code rollback must retain support for the active schema.
 
-## Local commands
+## Private Drive backup and restore
+
+D1 is the live store. Drive holds independent versions of the approved normalized packet. A Drive change cannot update D1. This release has no hosted Drive writer. No separate recovery key or removable storage is required to read the Drive version. [Google manages encryption in transit and at rest](https://support.google.com/drive/answer/10375054). The downloaded .afjson is readable. Anyone who obtains file access can see its contents. This is not end-to-end encryption.
+
+1. Verify the exact intended Google owner and sole owner permissions on the destination. Require private My Drive, no extra direct or inherited grants, no shared drive, shortcuts or public links. Missing permission metadata blocks transfer. Keep live and rehearsal files separate.
+2. After independent access checks, use only the approved minimized .afjson from the protected source process. Save a new dated version without overwriting any earlier file. Keep the independent report local. Never transfer original statements, source databases, keys, alias dictionaries or unredacted evidence. After activation, **Backup → Download backup** rechecks the current snapshot. Save the download manually in the restricted folder. A browser download does not establish Drive storage.
+3. Check the new file ID, folder, permissions, byte length and SHA-256. Download the exact version into a protected local folder. Run the offline verifier with the independently retained preparation report. Never trust a digest generated from the retrieved file as its own approval.
+
+```sh
+node tools/verify-drive.mjs "$DOWNLOADED_AFJSON" < "$NEW_PRIVATE_REPORT"
+```
+
+4. Verify full ordered row identity and decisions, source coverage, exact financial controls and separate broker dates through the owner entry point. For an active ledger, **Check restored copy** compares locally without a write. For a fresh empty ledger use the approved import flow below. Do not roll back an active import to test recovery.
+5. This file recovers normalized balances, decisions and holdings. It excludes evidence links, images, audit history, temporary checkmarks and local adapter mappings. Recreating the original pseudonymous IDs from source still requires the local seed and aliases. Restoring existing IDs from the saved ledger requires no seed. Keep existing local backups intact.
+
+## Optional device encryption commands
 
 Use Node 24 or later on an owner-controlled computer. Use distinct protected, non-synced local directories for the key, backup preparation and temporary plaintext. Use new versioned filenames. Restrict the operating-system account and directory permissions. On Windows apply private ACLs independently.
 
@@ -58,7 +73,7 @@ For authorized local-only staging, pipe the verified minimum projection into the
 node tools/prepare-snapshot.mjs seal "$KEY_FILE" "$NEW_BACKUP_PREFIX"
 ```
 
-Initialize once only. Put a recoverable copy of the key under separate owner control. Pipe the approved local adapter's output into the following command without terminal history or logging of rows.
+Initialize once only. For separate recovery of optional locally encrypted archives, retain the key privately. Pipe the approved local adapter's output into the following command without terminal history or logging of rows.
 
 ```sh
 umask 077
@@ -67,7 +82,7 @@ node tools/prepare-snapshot.mjs prepare "$KEY_FILE" "$BACKUP_PREFIX" "$LOCAL_ONL
 node tools/prepare-snapshot.mjs verify "$KEY_FILE" "$BACKUP_PREFIX.afbackup" --owner-totals
 ```
 
-The CLI emits only counts, checksum, schema and reconciliation status by default. The optional totals flag is limited to an interactive owner terminal. Keep even aggregates private. Only the versioned .afbackup ciphertext may go to a verified owner-only Drive folder. Check inherited permissions, download that version and run verify again on the downloaded file. Match the digest and independent controls before permitting import. The backup covers this minimized packet, without original evidence, the private local mapping or later hosted activity. Never synchronize the key or the temporary .afjson file.
+The CLI emits only counts, checksum, schema and reconciliation status by default. The optional totals flag is limited to an interactive owner terminal. Keep even aggregates private. Keep optional .afbackup archives local. For Drive use the private backup procedure above. Match the digest and independent controls before permitting import. The backup covers this minimized packet, without original evidence, the private local mapping or later hosted activity. Never synchronize keys or a working directory. Transfer only the verified version explicitly.
 
 Retain the original preparation report separately under owner control. The shell example uses a new report path with overwrite protection. Keep the report outside Drive and separate from the key. For recovery download the selected version into a protected directory, then run the following in isolation with an unused output prefix.
 
@@ -95,10 +110,10 @@ Rehearse with fictional data before authorizing a real transfer. Include two equ
 ## Operator checklist for the first production cut
 
 1. Verify owner-only visibility and the same bookmark. With no personal data present, check denial outside the audience, including an authenticated second account, before any approval. Verify the owner session independently, set the protected identity pin, remove the waiting flag and deploy privately without a snapshot approval. Verify root access and personal read, and repeat all denial probes. No user identities or grant changes belong in Git.
-2. Freeze the scope and independently reconcile the live read cut and release controls. Require a stable, separately recoverable owner key, verified local maps and protected original report. A device-bound test key alone cannot recover from device loss. After authorization, verify a versioned ciphertext round trip from the restricted backup location including the downloaded checksum, authenticated restore in isolation and exact row, decision, quantity and balance comparisons. Stop on any discrepancy.
+2. Freeze the scope and independently reconcile the live read cut and release controls. Require verified local maps and the protected original report. After authorization, verify a versioned .afjson round trip from restricted Drive including an independent digest comparison, isolated restore and exact row, decision, quantity and balance comparisons. Stop on any discrepancy.
 3. Only then privately deploy the approved digest. Check the active ledger is empty. On the owner device choose the exact restored packet and compare the local preview to the original report. Check the preflight transmits only the digest. Use **Import verified snapshot** once. On interrupted acknowledgement, reload before retrying. The same approved digest is idempotent while active. Never retire an active packet merely to run an acceptance test.
 4. Compare the fresh bookmarked root and full checksum in **Backup** with the independent report. Check **Ledger**, **Review**, **Holdings** and **Check restored copy**. Revoke import approval and redeploy privately. Confirm existing readback still matches. Keep earlier source accounts and their original files unchanged.
-5. For an authorized reversal, capture the approved report privately. In **Backup** choose **Review rollback** and **Confirm rollback**. Verify the fresh root has no active rows or examples, the retired digest cannot be resubmitted, and the encrypted recovery set remains available. The old D1 chunks and import history remain protected. Retiring a digest is final for that digest. Any replacement needs fresh authorization and a new verified digest. Never roll the application back to a version unable to read its active schema.
+5. For an authorized reversal, capture the approved report privately. In **Backup** choose **Review rollback** and **Confirm rollback**. Verify the fresh root has no active rows or examples, the retired digest cannot be resubmitted, and the verified recovery version remains available. The old D1 chunks and import history remain protected. Retiring a digest is final for that digest. Any replacement needs fresh authorization and a new verified digest. Never roll the application back to a version unable to read its active schema.
 
 ## Statement supplement and private attachments
 
@@ -111,6 +126,8 @@ Keep EVIDENCE_MODE unset until evidence privacy and recovery have been accepted.
 See [private Drive evidence](drive-evidence.md) for the conditional owner-managed workflow, connector limits and optional consent design. Evidence authorization is separate from financial import.
 
 ### Independent custody without removable media
+
+Optional for separately encrypted device archives only. The standard private Drive backup has no recovery-kit step.
 
 A separately trusted, owner-controlled encrypted device can hold a passphrase-protected recovery kit. Transfer it locally outside Drive and outside synchronized folders. Keep the high-entropy passphrase in a separate owner-controlled location. Never send the passphrase, keys, kit, reports or source rows through messaging. Keep the encrypted backup files separate from the kit. A second directory on the same computer does not establish independent custody.
 
