@@ -1,6 +1,16 @@
 # Alfinance release status
 
-The private fictional pilot is deployed at version 2. The personal import and data endpoints remain locked. No personal data or source documents were imported. The project identity, runtime settings and live URL stay outside this public repository.
+The private Site is deployed at version 4 in fictional pilot mode. The personal import and data endpoints remain locked. No personal data or source documents were imported. The project identity, runtime settings and live URL stay outside this public repository.
+
+## Current release
+
+- Version 4 uses application commit `c331274af9d673ee0a13a46fcd098c82c01f9c99`. The tested and deployed Worker SHA-256 is `4868a2440e12c12faf22af51621b2c00461994b403146d9fa6bebb67b76cab45`. Versions 3 and 4 preserved the owner-only policy and existing storage schemas. Publication succeeded. After version 4 the Site had one owner and no additional grants or attached Page.
+- On the live URL, 18 signed-out requests returned HTTP 401 and 18 service-only requests returned HTTP 403. The fictional event store remained empty. These tests included all built browser assets, both state APIs, the two fixture file paths and four inert POSTs. Stored file access and signed-in nonowner denial require separate testing.
+- 36 Node tests, 11 Python adapter test groups and all three existing browser scenarios passed. The personal browser scenario exercised five sections at five widths, independent row checks, a fresh session and local backup comparison with no network submission. A separate Chromium run against the local Worker imported the restored schema 2 fixture through the root URL, verified account coverage and broker dates in a new browser session and confirmed rollback without a sample fallback. These are local rehearsals with simulated identities.
+- Independent review reproduced equal-amount classification swaps and inconsistent handling of unsupported quantities and duplicate broker releases. New controls bind dates, source identity, balances and decisions. The shared validator rejects unsupported releases. Replay tests compare complete rows before and after retries and in protected history after retirement.
+- A local restore from an encrypted schema 2 fixture matched the original packet byte for byte. Remote backup metadata showed a restricted owner-only destination and matching ciphertext SHA-256. A network denial blocked transfer of the earlier test version to the recovery environment. A downloaded restore with an owner-held production key remains unverified.
+
+See [the feature comparison and release order](docs/parity.md) for what remains before daily use.
 
 ## Provenance
 
@@ -24,7 +34,7 @@ For each live access check, disable redirects and omit user sessions. Request th
 
 ## Remaining gates
 
-Live owner sign-in, fresh-session persistence, access to stored sample files and independent signed-in nonowner denial remain unverified. Service-only checks have no signed-in identity. Phone emulation and cold restart do not establish physical foldable behavior or laptop-off access. Check both separately. No production migration, original evidence upload, planner migration, other bank support or assistant write access is enabled.
+The owner reported seeing the pilot on a phone. Live owner writes, fresh-session persistence, access to stored sample files and independent signed-in nonowner denial remain unverified. Service-only checks have no signed-in identity. Phone emulation and cold restart do not establish physical foldable behavior or laptop-off access. Check both separately. No production migration, original evidence upload, planner migration, other bank support or assistant write access is enabled.
 
 Follow [the transfer contract](docs/transfer.md) only after private access tests, consistent source inspection, independent controls, encrypted backup verification and scoped approval. Retain original data and review states unchanged. Do not treat sample portfolio output as validated historical performance or contribution logic.
 
