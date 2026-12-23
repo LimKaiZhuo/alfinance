@@ -1,0 +1,30 @@
+# Alfinance release status
+
+The private fictional pilot is deployed at version 2. The personal import and data endpoints remain locked. No personal data or source documents were imported. The project identity, runtime settings and live URL stay outside this public repository.
+
+## Provenance
+
+- The sanitized recovery root is `387096b4d2b472d024b51f50d0ed8bdf5690204d`, tree `f557481e1ec39f45f61ba24a37f625d2ba080967`. Both were verified before work began. This is the separate source-only recovery of the original baseline.
+- Version 1 used application source `a4e4d51`. Version 2 used `1517547c26c68c47e517c7ebfdc5eb7b02553f9b`. The version 2 Worker SHA-256 is `2347264b269b54ef3b0197fa150dba973912c66f79cae4b511de7879a2df6caa`. The private deployment checkout includes the private manifest. Its built Worker matched the tested bundle byte for byte.
+- The hosting service reported successful publication, a single owner, no other user, group or editor grants and the D1 tables pilot_events, personal_imports and personal_chunks. The manifest binds private R2 for the two built-in example files only. There is no general upload route.
+
+## What passed
+
+- The unmodified recovered source passed 25 automated tests and three Chromium scenarios. The continuation passed 35 automated tests, those three scenarios including 45 width checks and a separate personal-ledger browser test with simulated responses.
+- A local Cloudflare runtime exercised the actual Worker bundle with local D1 and R2. It checked missing and wrong identities, isolated file access, staged receipt, concurrent duplicate statements, distinct equal-amount rows, exact link, cold restart, encrypted fixture restore, altered ciphertext, wrong key and undo.
+- A second local runtime rehearsal verified the pinned personal route, unapproved and cross-origin rejection, digest checks, two concurrent identical submissions, a single active snapshot, full readback, separation from examples, rollback and retired-digest rejection.
+- Review reproduced stale browser data after access denial, duplicate request ID reuse, missing evidence on replay, and interrupted file selection. Regression tests cover these cases. The fictional route uses the platform owner policy, required authenticated owner email and a separate Site-ID namespace. Personal APIs additionally require an independently verified Site-ID pin. Import approval is separate.
+
+## Reproduction
+
+Run `npm test` with Node 24, then `npm run test:ui` and `python test/personal-browser.py` with Python Playwright and Chromium. For optional local runtime checks, install Miniflare 4.20260730.0 in a disposable checkout, run `npm run build`, then `node tools/worker-rehearsal.mjs` and `node tools/import-rehearsal.mjs`. All rehearsals use generated fictional fixtures. Do not point tests at real stores.
+
+## Remaining gates
+
+Live owner sign-in, independent nonowner denial, signed-out direct API checks and hosted persistence require an approved test connection and authenticated owner session. A Cloud proxy denial is not evidence of a Site access decision. Phone emulation and cold restart do not establish physical foldable behavior or laptop-off access. Check both separately. No production migration, original evidence upload, planner migration, other bank support or assistant write access is enabled.
+
+Follow [the transfer contract](docs/transfer.md) only after private access tests, consistent source inspection, independent controls, encrypted backup verification and scoped approval. Retain original data and review states unchanged. Do not treat sample portfolio output as validated historical performance or contribution logic.
+
+## Rollback and recovery
+
+Suspend access on an authorization incident. A runtime setting change requires redeployment. Revert application code to the prior verified private version only after checking schema compatibility. Do not roll back applied migrations by deleting tables. Snapshot rollback retires an import without deleting history. Recovery requires the owner-held key, an authenticated backup, matching schema and projection version, and isolated verification before promotion. The local encrypted rehearsal does not prove restoration from a hosted backup. A read-only legacy cutover remains a separate owner decision.
