@@ -4,6 +4,8 @@ Follow the [security acceptance checklist](drive-security.md) before activation.
 
 ## Verified limits
 
+For a future dedicated upload, redact in a trusted application before selecting the file anywhere on the Site. Retain the original locally. The candidate multipart limit on re-encoded working copies is 4 MiB. The manual download flow has a separate 8 MiB input limit. The application cannot guarantee visual redaction. An independent primary-owned image archive and linkage manifest are required before activation.
+
 The deployed Worker declares D1 and R2 only. Its attachment mode is off. Sites supports consented app actions, but this project's eligibility and hosted binary handoff have not been established. Authoring tools that can upload a local file reference do not establish support for a Worker to send browser bytes. The Sites integration guide requires project-specific eligibility before selecting an app. Read-only access cannot upload. Write access requests connector-wide permissions. Do not grant that access without review or assume file references from one environment work in another.
 
 Keep the integration disabled until the supported eligibility tool returns an allowed app and connector for this project, the hosted action schema supports the actual file transport, and an owner-consented synthetic test confirms private creation, readback, failure recovery and denial outside the owner session. Recheck eligibility before publication. Keep Sites identity and Google consent separate. Never reuse an assistant credential or send real images to test access.

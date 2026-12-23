@@ -39,9 +39,10 @@ async function evidence(req,env,owner,origin) {
   const result=await db.prepare(`INSERT INTO evidence_links
     (owner_hash,image_hash,file_id,document_date,kind,extension,snapshot,row_id,linked_at)
     SELECT owner_hash,?,?,?,?,?,digest,?,? FROM personal_imports
-      WHERE owner_hash=? AND digest=? AND rolled_back_at IS NULL ON CONFLICT DO NOTHING`)
-    .bind(v.hash,v.file,v.date,v.kind,v.extension,v.row,new Date().toISOString(),owner,v.snapshot).run()
-  if (result.meta.changes===1) return send(200,{duplicate:false})
+      WHERE owner_hash=? AND digest=? AND rolled_back_at IS NULL ON CONFLICT DO NOTHING RETURNING image_hash`)
+    .bind(v.hash,v.file,v.date,v.kind,v.extension,v.row,new Date().toISOString(),owner,v.snapshot).all()
+  // Trigger side effects must not turn a new attachment into a duplicate.
+  if (result.success && result.results.length===1 && result.results[0].image_hash===v.hash) return send(200,{duplicate:false})
   const match=await db.prepare(`SELECT 1 FROM evidence_links e JOIN personal_imports p
     ON p.owner_hash=e.owner_hash AND p.digest=e.snapshot
     WHERE e.owner_hash=? AND image_hash=? AND file_id=? AND document_date=? AND kind=? AND extension=?

@@ -6,9 +6,9 @@ const digest=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x)
 const folder='application/vnd.google-apps.folder'
 const check=ok=>{if(!ok)throw Error()}
 
-export async function verifyReceiptRecovery({pin,restored,folders,file,bytes}){
+export function privateArchiveItem({pin,folders,file}){
   try{
-    const {owner,root,chain,archive,working,link}=pin
+    const {owner,root,chain,archive,working}=pin
     check(identifier(owner)&&Array.isArray(chain)&&chain.length>0&&chain.length<=8)
     const ids=[root,...chain,archive,working]
     check(ids.every(identifier)&&new Set(ids).size===ids.length)
@@ -22,6 +22,14 @@ export async function verifyReceiptRecovery({pin,restored,folders,file,bytes}){
         grant.id===owner&&!grant.deleted&&!grant.pendingOwner)
       if(i<folders.length)check(f.mimeType===folder)
     }
+    return true
+  }catch{return false}
+}
+
+export async function verifyReceiptRecovery({pin,restored,folders,file,bytes}){
+  try{
+    const {working,link}=pin
+    check(privateArchiveItem({pin,folders,file}))
     // The owner retains this mapping outside the Site and checks it against
     // an independent manifest. Never trust filenames or a live row alone.
     const keys=['date','extension','file','hash','kind','row','snapshot']

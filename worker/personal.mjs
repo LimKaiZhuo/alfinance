@@ -28,9 +28,10 @@ async function personal(req,env,owner,path,origin) {
   if (!digest || !/^[a-f0-9]{64}$/.test(digest)) return invalid()
   if (path==='/api/personal/undo') {
     const undone=await db.prepare(
-      'UPDATE personal_imports SET rolled_back_at=? WHERE owner_hash=? AND digest=? AND rolled_back_at IS NULL'
-    ).bind(new Date().toISOString(),owner,digest).run()
-    return undone.meta.changes===1 ? send(200,{undone:true}) : conflict()
+      'UPDATE personal_imports SET rolled_back_at=? WHERE owner_hash=? AND digest=? AND rolled_back_at IS NULL RETURNING digest'
+    ).bind(new Date().toISOString(),owner,digest).all()
+    // D1 meta.changes includes revision triggers. Count only matched imports.
+    return undone.success && undone.results.length===1 && undone.results[0].digest===digest ? send(200,{undone:true}) : conflict()
   }
   if (approved!==digest) return denied()
   if (await retired()) return conflict()

@@ -103,3 +103,42 @@ test('Reject shared ancestor, missing ACL, shortcut, original ID, damaged bytes 
     assert.equal(await verifyReceiptRecovery(copy),false)
   }
 })
+
+test('Drive classification uses only bounded reason codes and never relays provider detail',async()=>{
+  for(const [status,reason,code] of [
+    [403,'storageQuotaExceeded','quota'],[403,'rateLimitExceeded','throttled'],
+    [403,'userRateLimitExceeded','throttled'],[403,'insufficientFilePermissions','denied'],
+    [403,'x'.repeat(17000),'denied'],[429,'','throttled'],[404,'','missing'],[409,'','conflict'],
+    [503,'','transient'],[400,'','unknown']
+  ]){
+    const a=driveV3(async()=>Response.json({error:{message:'do not forward',errors:[{reason}]}},{status}))
+    await assert.rejects(a.metadata('item'),e=>e.code===code&&e.message==='Drive request failed'&&
+      !JSON.stringify(e).includes('do not forward'))
+  }
+})
+
+test('Multipart accepts only small named parts and reviewed images, with no arbitrary file update',async()=>{
+  const sent=[]
+  const a=driveV3(async(url,o)=>{
+    sent.push([url,o.method,JSON.parse((await o.body.text()).split('\r\n')[3])])
+    return Response.json({id:'generated'})
+  })
+  const prefix='2026-01-01T12-00-00-000Z-D1-v1-'+'b'.repeat(64)
+  const item={id:'generated',parents:['backups'],name:prefix+'-part000.afdb'}
+  await a.createBackup(item,new Uint8Array([1]))
+  await a.createBackup({...item,name:prefix+'-manifest.afdb'},new Uint8Array([2]))
+  await assert.rejects(a.createBackup({...item,name:'personal.txt'},new Uint8Array([1])))
+  await assert.rejects(a.createBackup(item,new Uint8Array(4194305)))
+  await assert.rejects(a.create({...item,mimeType:'image/png',name:'2026-01-01-Receipt-'+'b'.repeat(64)+'.png'},new Uint8Array(4194305)))
+  assert.equal(sent.length,2)
+  for(const [url,method,meta] of sent){
+    assert.equal(new URL(url).pathname,'/upload/drive/v3/files')
+    assert.equal(method,'POST')
+    assert.deepEqual(meta.parents,['backups'])
+    assert.equal(meta.writersCanShare,false)
+  }
+  const f=dedicated('evidence')
+  f.policy.backups=f.policy.evidence
+  assert.deepEqual(await saveDedicated(f),{status:'unconfirmed'})
+  assert.deepEqual(f.calls,[])
+})

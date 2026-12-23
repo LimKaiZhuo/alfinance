@@ -15,7 +15,7 @@ Use a private stdin pipe to the CLI. Generate unique JSON keys and deterministic
 
 | Object | Required fields and constraints |
 | --- | --- |
-| Root | schema equal to 2, 3 or 4, asOf as YYYY-MM-DD, accounts, rows, positions and positionTotals arrays. Both input and output are bounded at 2 MiB. |
+| Root | schema equal to 2, 3, 4 or 5 (schema 5 additionally requires tiger), asOf as YYYY-MM-DD, accounts, rows, positions and positionTotals arrays. Both input and output are bounded at 2 MiB. |
 | Account control | bank UOB, alias A01 through A99, currency SGD, coverageStart, coverageEnd, opening, closing, count, credits, debits and categories. Set the inclusive dates from verified full statement windows even when there are days without transactions. Require every booking within that range and the end no later than asOf. Monetary values are signed integer cents. Credits and debits are nonnegative totals. One window per alias. |
 | Category control | category, status, count and net signed cents for every category and review-status pair. Compute controls independently from local source totals. |
 | Bank row | sourceKey, alias, date, amount in signed cents, category, status. sourceKey is a lowercase SHA-256 hex digest of the stable canonical source identity, such as a deterministic serialization of the statement identity and row fingerprint. Never derive it from date and amount. The local CLI replaces it with a keyed opaque id. Stable IDs require preserving the key and alias map. |
@@ -45,6 +45,8 @@ KZ applies its source precision checks separately to cash and total. Each permit
 After the separate live and backup gates, approve only the checksum independently verified from the authenticated reader. The browser and Worker recheck the arithmetic and the server requires the exact approved checksum. They cannot authenticate the private original publication themselves. Keep the publication and its verification evidence local. Rehearse all three schemas with the local runtime using tools/import-rehearsal.mjs with no flag, --mixed and --rounded. A code rollback must retain support for the active schema.
 
 ## Private Drive backup and restore
+
+These steps concern v10 active packet recovery. A full logical database version is a separate candidate format covering retired versions, decisions and evidence metadata. Never import a database file as a packet. Refer to the [reviewed architecture](architecture.md) for the separate, unactivated backup service.
 
 D1 is the live store. Drive holds independent versions of the approved normalized packet. A Drive change cannot update D1. This release has no hosted Drive writer. No separate recovery key or removable storage is required to read the Drive version. [Google manages encryption in transit and at rest](https://support.google.com/drive/answer/10375054). The downloaded .afjson is readable. Anyone who obtains file access can see its contents. This is not end-to-end encryption.
 

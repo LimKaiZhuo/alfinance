@@ -1,7 +1,7 @@
 // Offline integration boundary, excluded from production. The host supplies one
 // owner-confirmed operation, protected policy and a short-lived dedicated session.
 // Never deserialize these capabilities or policy from a client or model.
-import {ReconnectRequired} from './drive-v3.mjs'
+import {ReconnectRequired,multipartLimit} from './drive-v3.mjs'
 import {maxPacket} from '../src/snapshot.mjs'
 import {readVerified} from './drive-import-spike.mjs'
 
@@ -13,18 +13,18 @@ const scope='https://www.googleapis.com/auth/drive.file'
 const pathOK=ids=>ids.every(valid)&&new Set(ids).size===ids.length
 const failure=e=>({status:e instanceof ReconnectRequired?'reconnect':'unconfirmed'})
 
-async function authorize({context:c,policy:p,adapter:a,args},operation){
+export async function authorize({context:c,policy:p,adapter:a,args},operation){
   check(c?.trustedOwnerRequest===true && c.explicitConfirmation===true &&
     c.operation===operation && hash(p.owner) && c.owner===p.owner &&
     args && Object.getPrototypeOf(args)===Object.prototype && !Reflect.ownKeys(args).length &&
-    pathOK([p.primary,p.delegate]) && pathOK([p.imports,p.evidence,p.file]) &&
+    pathOK([p.primary,p.delegate]) && pathOK([p.imports,p.evidence,p.file,...(p.backups?[p.backups]:[])]) &&
     c.scopes?.length===1 && Array.isArray(c.scopes) && c.scopes[0]===scope &&
     c.ownerAclVerified===true && await a.principal()===p.delegate)
 }
 
 // Shared roots are pinned independently. A delegate need not see the private
 // parent of either root. All descendants require one exact, visible parent.
-async function inspect(a,p,id,parent,role,created=false){
+export async function inspect(a,p,id,parent,role,created=false){
   const f=await a.metadata(id)
   const owner=created?p.delegate:p.primary, other=created?p.primary:p.delegate
   const acl=f?.permissions
@@ -62,7 +62,7 @@ export async function importDedicated(request){
   }catch(e){return failure(e)}
 }
 
-async function destination(a,p,r){
+export async function destination(a,p,r){
   const names=['Evidence',r.date.slice(0,4),r.date.slice(5,7),r.kind+'s']
   let parent=null
   for(const [i,id] of [p.evidence,...r.folders].entries()){
@@ -85,9 +85,9 @@ export async function saveDedicated(request){
       hash(r.snapshot)&&hash(r.row)&&hash(r.hash)&&r.snapshot===p.digest &&
       ['Receipt','Statement'].includes(r.kind)&&['jpg','png'].includes(r.extension)&&
       /^20\d\d-\d\d-\d\d$/.test(r.date)&&new Date(r.date).toISOString().slice(0,10)===r.date &&
-      Array.isArray(r.folders)&&r.folders.length===3 && pathOK([p.imports,p.file,p.evidence,...r.folders,r.file]) &&
+      Array.isArray(r.folders)&&r.folders.length===3 && pathOK([p.imports,p.file,p.evidence,...(p.backups?[p.backups]:[]),...r.folders,r.file]) &&
       /^(?=.*[a-zA-Z])[a-zA-Z0-9_-]{20,100}$/.test(r.file)&&
-      bytes instanceof Uint8Array&&bytes.length>0&&bytes.length<=8*1024*1024)
+      bytes instanceof Uint8Array&&bytes.length>0&&bytes.length<=multipartLimit)
     const data=new Uint8Array(bytes)
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),x=>x.toString(16).padStart(2,'0')).join('')
     check(digest===r.hash)

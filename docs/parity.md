@@ -4,7 +4,7 @@ The legacy comparison uses a read-only review of application code and schema. No
 
 ## What works
 
-The published bookmark opens the personal ledger with an explicit waiting state. The production Worker has no example ledger or file endpoints. Receipt matching, manual decisions and undo remain available only in isolated local tests. Import is locked pending verification.
+The published bookmark opens the personal ledger with an explicit waiting state. The production Worker has no example ledger or file endpoints. Receipt matching, manual decisions and undo remain available only in isolated local tests. The verified owner can select the exact approved transfer file. A successful personal import still needs independent readback.
 
 The separately tested personal interface opens directly at the same root when the independently verified owner pin is configured. It offers account controls and coverage, entry filters by account, month, category and status, per-row inspection, dated holdings, offline restore comparison and rollback. Review checkmarks are session-only. Imported decisions stay immutable. It has no live bank connection or automatic refresh. The visible broker dates are the publication dates of the approved snapshot. A missing snapshot must never substitute examples.
 
@@ -16,4 +16,4 @@ The separately tested personal interface opens directly at the same root when th
 4. **Contribution planning.** Inspect the current strategy, including pending local edits, effective dates, rounding, allocation constraints and cash treatment. Freeze a versioned specification with the owner. Reproduce recommendations against authorized reference cases before showing them. A holdings snapshot cannot establish the strategy. No order placement.
 5. **Performance and backtests.** Start from reconciled published events and valuations. Verify capital flows, corporate actions, currency handling, fee treatment and missing-price behavior against the legacy read model. Reproduce each supported historical series and benchmark over agreed periods, with differences explained before publication. Keep observation-only sources separate from finalized releases.
 
-Other banks remain deferred. Validate read-only assistant access in the actual client before considering any separately authorized intake. Keep Drive restricted to versioned encrypted backup and transfer. D1 remains the sole hosted ledger.
+Other banks remain deferred. Validate read-only assistant access in the actual client before considering any separately authorized intake. Keep Drive restricted to authorized working backups, evidence, one temporary import and independent recovery, with Google-managed storage protection. D1 remains the sole hosted ledger.
