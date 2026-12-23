@@ -4,7 +4,7 @@ The legacy comparison uses a read-only review of application code and schema. No
 
 ## What works
 
-The published bookmark opens the personal ledger with an explicit waiting state. The optional demo uses fictional UOB examples for intake, receipt matching, manual decisions and undo. Its portfolio is illustrative. No personal import is authorized by pilot access.
+The published bookmark opens the personal ledger with an explicit waiting state. The production Worker has no example ledger or file endpoints. Receipt matching, manual decisions and undo remain available only in isolated local tests. Import is locked pending verification.
 
 The separately tested personal interface opens directly at the same root when the independently verified owner pin is configured. It offers account controls and coverage, entry filters by account, month, category and status, per-row inspection, dated holdings, offline restore comparison and rollback. Review checkmarks are session-only. Imported decisions stay immutable. It has no live bank connection or automatic refresh. The visible broker dates are the publication dates of the approved snapshot. A missing snapshot must never substitute examples.
 

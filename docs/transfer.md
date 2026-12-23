@@ -7,7 +7,7 @@ This is the interface for a trusted adapter running locally on the source machin
 1. Check the original application revision, schema, pending edits, dates, publication state and local permissions without changing the legacy tree. Do not use live investment data without verifying the finalized active release and attestation through the source read model.
 2. Use a consistent read-only SQLite view or the authorized SQLite online backup mechanism into an isolated protected local area. Include committed WAL data. Never copy a live main file alone, force a checkpoint, run schema upgrades, write source sidecars or assume immutable access to a changing store. Stop if a consistent read without legacy changes is unavailable. Record cuts of both stores independently and recheck for intervening changes. Do not export a whole database.
 3. Use canonical bank rows with source lineage. Verify running balances, statement counts, debits, credits, closing and adjacent periods through the existing reconciliation logic. Include complete, nonoverlapping UOB deposit windows only. Exclude cards, other banks, raw documents, free text, counterparties, personal identifiers, payment details, account numbers, credentials, health and insurance evidence. Do not treat predictions as accepted labels. Keep approved rule history, source links, local alias dictionaries and release attestations local. Stop if a field cannot be mapped losslessly.
-4. Hold real preparation and transfer until the independent live owner, signed-out, nonowner and persistence checks pass and an approved restricted encrypted backup destination is available. Keep the owner key outside Drive and the application. If no provider visibility is acceptable, keep all real data local.
+4. Allow only separately authorized, device-local read-only diagnostics and encrypted-only staging before live checks. Hold plaintext export and transfer until the independent live owner, signed-out, nonowner and persistence checks pass and an approved restricted encrypted backup destination is available. Keep the owner key outside Drive and the application. If no provider visibility is acceptable, keep all real data local.
 
 ## Source adapter output
 
@@ -31,6 +31,12 @@ Use Node 24 or later on an owner-controlled computer. Use distinct protected, no
 
 ```sh
 node tools/prepare-snapshot.mjs init "$KEY_FILE"
+```
+
+For authorized local-only staging, pipe the verified minimum projection into the following command with stdout captured privately. It writes only an authenticated encrypted file, verifies it from disk and rejects a plaintext destination. Retain the preparation report outside synced folders and logs. Use the existing independent controls and coordinated read guard. A failed guard invalidates all staged outputs. Do not transfer, restore to plaintext or set a hosted approval during this phase.
+
+```sh
+node tools/prepare-snapshot.mjs seal "$KEY_FILE" "$NEW_BACKUP_PREFIX"
 ```
 
 Initialize once only. Put a recoverable copy of the key under separate owner control. Pipe the approved local adapter's output into the following command without terminal history or logging of rows.
