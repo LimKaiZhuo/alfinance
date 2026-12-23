@@ -17,7 +17,9 @@ Keep the integration disabled until the supported eligibility tool returns an al
 7. Copy the restricted file link. If the Site locked on switching apps, reopen the same row, select the same source on the same device and check the date, kind and filename again. Confirm owner-only access and choose **Record private link**. If the result is uncertain, reopen the entry and inspect its links before retrying.
 8. D1 stores only the Drive file ID, image digest, date, kind, extension, owner association, snapshot, exact row ID and time. No duplicate expense is created. One file or digest can be linked to one row per active snapshot. Changing or deleting a Drive file can invalidate the reference. Manual links remain owner-asserted. The Site cannot check permissions, content or availability. Snapshot rollback hides links and preserves history. Snapshot backup alone excludes links and evidence files.
 
-## Optional Google integration for review
+## Historical standalone helper option
+
+For the current Site plan use the [dedicated account design](drive-import.md#dedicated-google-account-design). The sole-owner helper below is separate. Never authorize the primary account to the Site.
 
 No OAuth client is registered by this procedure. No scopes are granted. A first-party owner-controlled helper is a separate integration requiring explicit approval. It cannot substitute for Sites eligibility or silently repurpose the Site sign-in client.
 

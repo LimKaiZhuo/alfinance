@@ -35,7 +35,7 @@ async function verifyLocation(adapter,policy) {
   return versions
 }
 
-async function readVerified(stream,policy) {
+export async function readVerified(stream,policy) {
   const reader=stream.getReader()
   const data=new Uint8Array(policy.bytes)
   let offset=0
