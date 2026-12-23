@@ -1,0 +1,6 @@
+.local/
+*.sqlite*
+node_modules/
+__pycache__/
+.acceptance-*/
+.store-*/

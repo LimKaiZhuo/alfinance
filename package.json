@@ -1,0 +1,13 @@
+{
+  "name": "alfinance",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node server.mjs",
+    "walkthrough": "node server.mjs --empty",
+    "test": "node --test test/*.test.mjs",
+    "test:ui": "python test/browser.py"
+  }
+}

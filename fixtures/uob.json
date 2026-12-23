@@ -1,0 +1,23 @@
+{
+  "format": "fictional-uob-v1",
+  "bank": "UOB",
+  "account": "4821",
+  "period": "2026-06",
+  "currency": "SGD",
+  "opening": "4286.50",
+  "closing": "4218.10",
+  "debits": "68.40",
+  "credits": "0.00",
+  "count": 3,
+  "pageCount": 1,
+  "pages": [
+    {
+      "page": 1,
+      "rows": [
+        "1|2026-06-18|2026-06-18|Juniper Cafe|JC-1432|-12.80",
+        "2|2026-06-18|2026-06-18|Juniper Cafe|JC-1806|-12.80",
+        "3|2026-06-20|2026-06-22|Orbit Works|OW-7120|-42.80"
+      ]
+    }
+  ]
+}

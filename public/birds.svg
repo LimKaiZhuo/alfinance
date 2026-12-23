@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="flight" viewBox="0 0 200 70"><g fill="#48605e"><path id="birdWing" d="M0 20Q13 19 21 25 29 11 45 11 30 14 22 29 12 22 0 20Z"/><use href="#birdWing" transform="translate(67 28) scale(.7)"/><use href="#birdWing" transform="translate(110 4) scale(.5)"/><use href="#birdWing" transform="translate(153 23) scale(.34)"/></g></svg>
