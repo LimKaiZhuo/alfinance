@@ -1,3 +1,4 @@
+import { validate } from './commands.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -9,25 +10,6 @@ import { demoSnapshot, portfolio } from './portfolio.mjs'
 const fixtures = {
   receipt: new URL('../fixtures/receipt.svg',import.meta.url),
   statement: new URL('../fixtures/uob.json',import.meta.url)
-}
-
-const inputs = {
-  receipt: [], statement: [], link: ['lineId'], classify: ['category'],
-  undo: [], neither: [], defer: []
-}
-
-function validate(command) {
-  if (!command || !Object.hasOwn(inputs, command.action) || typeof command.action !== 'string')
-    throw Error('Unknown action')
-  const {action, requestId} = command
-  const fields = ['action', 'requestId', ...inputs[action]]
-  if (!['receipt','statement'].includes(action)) fields.push('caseId','revision')
-  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId) ||
-      fields.length !== Object.keys(command).length ||
-      fields.some(k => k === 'revision' ? !Number.isSafeInteger(command[k]) :
-        typeof command[k] !== 'string' || !command[k] || command[k].length > 160))
-    throw Error('Invalid command')
-  return JSON.stringify(command,fields)
 }
 
 // The rehearsal initializes a distinct fixture before opening its scratch app.

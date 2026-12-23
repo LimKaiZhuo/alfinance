@@ -1,3 +1,5 @@
+import { categories, transition } from './commands.mjs'
+export { categories } from './commands.mjs'
 import { ledger } from './accounting.mjs'
 
 // Decisions refer to immutable line IDs. Only accounting can create bank facts.
@@ -32,8 +34,6 @@ export function initReview(db) {
     ) STRICT;
   `)
 }
-
-export const categories = Object.freeze(['Shopping','Dining','Transport','Groceries','Services','Other'])
 
 export function classifyLines(db, lines) {
   const insert = db.prepare('INSERT OR IGNORE INTO classifications VALUES(?,?,?,1)')
@@ -96,30 +96,16 @@ export function review(db, lines) {
   }
 }
 
-export function decide(db, {caseId,revision,action,lineId,category}) {
+export function decide(db, command) {
+  const { caseId, action, lineId } = command
   const current = cases(db).find(c => c.id === caseId)
-  if (!current || current.revision !== revision) throw Error('Revision conflict')
-  let status = 'resolved', choice = null
-  if (action === 'undo') {
-    if (current.status !== 'resolved') throw Error('Nothing to undo')
-    status = 'open'
-    if (current.kind === 'match') {
-      db.prepare('DELETE FROM links WHERE case_id=?').run(caseId)
-      // Imports leave resolved cases alone. Include newer lines in this undo revision.
-      const receipt = db.prepare('SELECT * FROM receipts WHERE id=?').get(current.subjectId)
-      addCandidates(db, caseId, receipt, ledger(db).lines)
-    }
-  } else {
-    if (!['open','deferred'].includes(current.status)) throw Error('Case is not actionable')
-    if (action === 'defer' && current.status === 'open') status = 'deferred'
-    else if (action === 'classify' && current.kind === 'category' && categories.includes(category))
-      choice = category
-    else if (action === 'neither' && current.kind === 'match') choice = 'neither'
-    else if (action === 'link' && current.kind === 'match' && current.candidates.includes(lineId)) {
-      choice = lineId
-      db.prepare('INSERT INTO links VALUES(?,?)').run(caseId, lineId)
-    } else throw Error('Invalid choice for this case')
+  const { status, choice } = transition(current, command)
+  if (current.kind === 'match' && action === 'undo') {
+    db.prepare('DELETE FROM links WHERE case_id=?').run(caseId)
+    const receipt = db.prepare('SELECT * FROM receipts WHERE id=?').get(current.subjectId)
+    addCandidates(db, caseId, receipt, ledger(db).lines)
   }
+  if (action === 'link') db.prepare('INSERT INTO links VALUES(?,?)').run(caseId,lineId)
   if (current.kind === 'category' && action !== 'defer')
     db.prepare('UPDATE classifications SET category=?,reason=? WHERE line_id=?')
       .run(choice, choice ? 'Owner decision · this entry only' : 'No matching rule · v1', current.subjectId)

@@ -69,7 +69,7 @@ function banner(s) {
     `<div class="eyebrow">${icon('bank',18)} ${statementPicker(s)}</div>
     <h1>${money(s.closing)}</h1>
     <div class="balance">Closing balance <span class="verified">${icon('check',16)} Reconciled</span></div>`:
-    `<div class="eyebrow">Local walkthrough</div><h1>${data.receipts.length?'Receipt saved':'Start with a receipt'}</h1>
+    `<div class="eyebrow">Fictional walkthrough</div><h1>${data.receipts.length?'Receipt saved':'Start with a receipt'}</h1>
     ${jump('add',data.receipts.length?'Import a statement':'Add sample data')}`}</div></div>`
 }
 function allocation(p) {
@@ -163,7 +163,7 @@ function portfolio() {
 }
 function add() {
   const r=data.receipts[0], s=data.statements[0]
-  return `<div class="narrow"><h1>Add sample data</h1><p>Only fictional files are available in this local demo.</p>
+  return `<div class="narrow"><h1>Add sample data</h1><p>Only fictional files are available in this pilot.</p>
     ${panel('Receipt',`<p>${r?`${r.merchant} · ${date(r.date)} · ${amount(r)}`:'Sample café receipt'}</p><div class="actions">
       ${button('receipt',r?'Retry receipt':'Add receipt')}${r?jump('case/'+receiptCase(r).id,s?'Review receipt':'Waiting for statement'):''}</div>`)}
     ${panel('Statement',`<p>${s?account(s)+' · '+period(s):'UOB'} · Illustrative format</p><div class="actions">
@@ -179,7 +179,7 @@ function history() {
     const subject = line(e.lineId)?.reference || e.category || s?.bank || r?.id || issue(e.caseId)?.kind
     return item(path,'clock',actions[e.action],`${subject} · ${e.at.slice(0,10)} ${e.at.slice(11,19)} UTC`,'#'+e.sequence)
   })
-  return `<div class="narrow"><h1>Activity history</h1>${panel('Local owner',entries.join('')||'<p>No activity yet.</p>')}
+  return `<div class="narrow"><h1>Activity history</h1>${panel('Owner',entries.join('')||'<p>No activity yet.</p>')}
     <p>Fictional data only. No backup has been verified.</p>${jump('add','Add sample data')}</div>`
 }
 
@@ -221,10 +221,26 @@ function tell(message) {
   notice.textContent=message
   timeout=setTimeout(()=>notice.textContent='',4000)
 }
+let generation = 0
+function clearSession() {
+  generation++
+  data = homeStatementId = undefined
+  document.querySelector('nav').replaceChildren()
+  notice.textContent = ''
+  main.textContent = 'Reopen the private ledger to continue.'
+  problem.hidden = true
+}
+function expired(res) {
+  return [401,403].includes(res.status) || res.redirected ||
+    !res.headers.get('content-type')?.startsWith('application/json')
+}
 async function read() {
+  const opened = generation
   const res=await fetch('/api/state')
-  if (!res.ok) throw Error('Reopen the local app.')
-  data=await res.json()
+  if (expired(res) || !res.ok) { clearSession(); throw Error('Reopen the app.') }
+  const current = await res.json()
+  if (generation!==opened) return
+  data=current
   render()
 }
 
@@ -257,6 +273,7 @@ main.addEventListener('click',async e=>{
       else { action='link'; payload.lineId=value }
     }
   }
+  const opened = generation
   busy=true
   lockForm()
   problem.hidden=true
@@ -266,8 +283,18 @@ main.addEventListener('click',async e=>{
   try {
     const send=()=>fetch('/api/actions',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({...payload,action})})
-    const response=await send().catch(send)
+    const response=await send().catch(error=>{
+      if (generation!==opened) throw error
+      return send()
+    })
+    if (generation!==opened) return
+    if (expired(response)) {
+      clearSession()
+      showProblem('Session ended. Reopen the app.',true)
+      return
+    }
     const result=await response.json()
+    if (generation!==opened) return
     if (!response.ok) {
       const conflict=response.status===409
       if (conflict) await read()
@@ -295,5 +322,14 @@ window.addEventListener('hashchange',()=>{
   main.focus({preventScroll:true})
   window.scrollTo(0,0)
 })
-read().catch(()=>main.textContent='Unable to load the local ledger. Reload to retry.')
+read().catch(()=>main.textContent='Unable to load the ledger. Reload to retry.')
 
+
+// Never restore an old ledger from the browser's back-forward cache.
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
+
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) clearSession()
+  else location.reload()
+})
+window.addEventListener('pagehide',clearSession)

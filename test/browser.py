@@ -242,6 +242,15 @@ def review_regressions(browser, url):
     expect(page.locator('.decision')).to_contain_text('Unclassified')
     expect(page.get_by_role('button', name='Undo link')).to_be_enabled()
     page.close()
+    page = browser.new_page()
+    page.goto(url + '#add')
+    page.route('**/api/actions', lambda route: route.fulfill(status=403,json={'error':'Denied'}))
+    page.locator('[data-action=receipt]').click()
+    expect(page.get_by_role('alert')).to_be_visible()
+    page.evaluate("location.hash='ledger'")
+    expect(page.locator('main')).not_to_contain_text('Statement entries')
+    expect(page.locator('nav')).to_be_empty()
+    page.close()
     print('PASS Alternate locators, row status, interrupted save, persistent recovery and 409 refresh')
 
 

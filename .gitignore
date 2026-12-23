@@ -4,3 +4,9 @@ node_modules/
 __pycache__/
 .acceptance-*/
 .store-*/
+docs/proof/
+dist/
+.wrangler/
+.openai/hosting.json
+.env*
+.dev.vars*
