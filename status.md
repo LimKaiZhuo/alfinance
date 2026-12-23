@@ -1,8 +1,15 @@
 # Alfinance release status
 
-Version 7 is live on the existing owner-only Site. The bookmark displays the waiting state pending verification. Production contains no fictional balances or demo routes. No personal records have been imported. Runtime settings and the live URL stay private.
+Version 8 is live on the existing owner-only Site. The bookmark displays the waiting state pending verification. Production contains no fictional balances or demo routes. No personal records have been imported. Runtime settings and the live URL stay private.
 
 ## Current release
+
+- Version 8 uses application source `a6f2d3ca2eb5d67a71ba0df3d3ea3f8a86cff2d6` and Worker SHA-256 `53640bfb0b94026cb03555824dc5e21ee068d99022089abad623306f08b978cd`. Both builds matched. No access, schema migration or credential changes. The existing private publication succeeded, with one owner and no extra grants. All 19 signed-out routes returned 401 and 19 service-only probes returned 403.
+- [Verified release procedure](docs/transfer.md) preserves the published NAV and reports the signed difference separately. A new packet format accepts only independently explained IBKR FX differences. Tiger observations do not qualify. The authenticated source check stays on the owner device. Never use submitted proof fields alone to authorize import.
+- 41 Node tests, 16 Python tests, four Chromium scenarios, personal browser acceptance, fresh locked state and local runtime import, readback and retirement for schemas 2, 3 and 4 passed with generated data. Independent review found duplicate disclosure and a missing cash-source check when projected cash was changed to exactly match reported cash. Regression checks now bind native cash and direct rates to the same publication, even on the exact path.
+- Signed-in nonowner verification, independent production recovery and protected approval remain mandatory. No personal import. Keep all device-specific verification and outputs off this public branch. Never downgrade to code that cannot read the active schema.
+
+## Version 7 history
 
 - Version 7 uses application commit `ab1e140e36a138c6fdab6407544f569af5bf10db` and Worker SHA-256 `c15c0cfd252d4775805dd9fb567e071e626a3c0e7f4525147b042fba908d1957`. Matched private and public builds. No migration, credential, permission or binding change. Both HTML entry points describe the private ledger. The platform listing has its own description and the supported editing tool only exposes the title.
 - The [transfer and rollback checklist](docs/transfer.md) defines strict dated native currency groups, cash and NAV checks. Schema 2 remains readable. Schema 3 verifies the published stock and trade cash components separately with exact decimal products. Settled cash stays separate. Missing, conflicting or stale rates and unsupported components block a combined snapshot.
