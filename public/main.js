@@ -117,7 +117,7 @@ function queue() {
   const subset = status => data.cases.filter(c=>c.status===status)
   return `<div class="narrow"><h1>Review</h1>${group('Needs review',active())||'<p>No decisions waiting.</p>'}
     ${group('Waiting',subset('waiting'))}${group('Resolved',subset('resolved'))}
-    ${jump('history','Activity history')}</div>`
+    ${jump('history','Activity history')}<a class="text" href="/personal.html">Personal ledger and migration</a></div>`
 }
 function choice(value,title,sub='') {
   return `<label><input type="radio" name="choice" value="${value}"><span>${title}
@@ -168,7 +168,7 @@ function add() {
       ${button('receipt',r?'Retry receipt':'Add receipt')}${r?jump('case/'+receiptCase(r).id,s?'Review receipt':'Waiting for statement'):''}</div>`)}
     ${panel('Statement',`<p>${s?account(s)+' · '+period(s):'UOB'} · Illustrative format</p><div class="actions">
       ${button('statement',s?'Retry statement':'Import statement')}${s?jump('ledger','View ledger'):''}</div>`)}
-    ${jump('history','Activity history')}</div>`
+    ${jump('history','Activity history')}<a class="text" href="/personal.html">Personal ledger and migration</a></div>`
 }
 function history() {
   const actions={receipt:'Receipt received',statement:'Statement reconciled',link:'Receipt linked',classify:'Category saved',undo:'Decision undone',neither:'Both entries rejected',defer:'Review deferred'}

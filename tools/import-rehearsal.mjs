@@ -1,0 +1,47 @@
+// Isolated local workerd. Never pass real data or configure network access here.
+import {Miniflare} from 'miniflare'
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import assert from 'node:assert/strict'
+import {syntheticPacket} from '../test/synthetic-packet.mjs'
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
+const text=JSON.stringify(syntheticPacket())
+const digest=hash(text)
+const email='owner@example.invalid', id='synthetic-id'
+const mf=new Miniflare({modules:true,script:readFileSync('dist/server/index.js','utf8'),
+  compatibilityDate:'2025-10-01',d1Databases:['DB'],r2Buckets:['BUCKET'],
+  bindings:{PILOT_OWNER:email,PILOT_OWNER_ID_HASH:hash('pilot-v1/'+id),APPROVED_SNAPSHOT_SHA256:digest}})
+const origin='https://example.invalid'
+const credentials={'oai-authenticated-user-email':email,'oai-authenticated-user-id':id}
+const get=(path='/api/personal',auth=credentials)=>mf.dispatchFetch(origin+path,{headers:auth})
+const post=(action,body,extra={})=>mf.dispatchFetch(origin+'/api/personal/'+action,{method:'POST',body,
+  headers:{...credentials,'content-type':'application/json','sec-fetch-site':'same-origin',origin,
+    'x-snapshot-digest':digest,...extra}})
+try {
+  const db=await mf.getD1Database('DB')
+  for (const file of ['0000_pilot','0001_personal']) {
+    const migration=readFileSync('drizzle/'+file+'.sql','utf8')
+    for (const sql of migration.split('--> statement-breakpoint')) await db.prepare(sql.trim()).run()
+  }
+  assert.equal((await get('/personal.html')).status,200)
+  assert.equal((await get('/api/personal',{})).status,403)
+  assert.equal((await get('/api/personal',{...credentials,'oai-authenticated-user-id':'other'})).status,403)
+  assert.equal((await post('check',null,{'x-snapshot-digest':'0'.repeat(64)})).status,403)
+  assert.equal((await post('check',null)).status,200)
+  assert.equal((await post('import',text,{origin:'https://other.example.invalid'})).status,403)
+  assert.equal((await post('import',text+' ')).status,400)
+  assert.equal((await (await get()).json()).packet,null)
+  const attempts=await Promise.all([post('import',text),post('import',text)])
+  assert.deepEqual(attempts.map(r=>r.status),[200,200])
+  const results=await Promise.all(attempts.map(r=>r.json()))
+  assert.equal(results.filter(r=>r.duplicate===true).length,1)
+  const stored=await (await get()).json()
+  assert.equal(stored.digest,digest)
+  assert.equal(JSON.stringify(stored.packet),text)
+  assert.equal((await (await get('/api/state')).json()).lines.length,0)
+  assert.equal((await post('undo',null)).status,200)
+  assert.equal((await (await get()).json()).packet,null)
+  assert.equal((await post('check',null)).status,409)
+  assert.equal((await post('import',text)).status,409)
+  console.log('PASS private snapshot pin, digest, denials, concurrent import, isolated replay, rollback and stale rejection')
+} finally {await mf.dispose()}

@@ -1,0 +1,74 @@
+"""Exercise the actual personal UI with fictional, in-process responses only."""
+from pathlib import Path
+import json
+import shutil
+import subprocess
+from playwright.sync_api import sync_playwright, expect
+
+sample = subprocess.check_output(['node', '--input-type=module', '-e',
+    'import {syntheticPacket} from "./test/synthetic-packet.mjs"; process.stdout.write(JSON.stringify(syntheticPacket()))'])
+calls = []
+stored = {}
+files = {'/personal.html':'public/personal.html','/personal.js':'public/personal.js',
+         '/snapshot.mjs':'src/snapshot.mjs','/seal.svg':'public/seal.svg','/style.css':'public/style.css'}
+def route(r):
+    req = r.request
+    path = req.url.split('pilot.example.invalid')[-1]
+    if path in files:
+        typ = 'text/javascript' if path.endswith('js') else None
+        r.fulfill(path=Path(files[path]),content_type=typ)
+        return
+    calls.append((path,req.post_data))
+    if path == '/api/personal':
+        r.fulfill(json=stored or {'ready':True,'packet':None})
+    elif path == '/api/personal/check':
+        r.fulfill(json={'approved':True})
+    elif path == '/api/personal/import':
+        stored.update(packet=json.loads(req.post_data),digest=req.headers['x-snapshot-digest'])
+        r.fulfill(json={'duplicate':False})
+    elif path == '/api/personal/undo':
+        stored.clear()
+        r.fulfill(json={'undone':True})
+    else:
+        r.abort()
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=shutil.which('chromium'))
+    page=browser.new_page(viewport={'width':360,'height':800},has_touch=True)
+    page.set_default_timeout(3500)
+    page.route('**/*',route)
+    page.goto('https://pilot.example.invalid/personal.html')
+    picker=page.locator('input')
+    expect(picker).to_be_visible()
+    assert picker.bounding_box()['height']>=44
+    page.evaluate("""() => {
+      const input=document.querySelector('input')
+      Object.defineProperty(document,'hidden',{value:true,configurable:true})
+      document.dispatchEvent(new Event('visibilitychange'))
+      if(!input.isConnected) throw Error('Picker disconnected')
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+    }""")
+    assert len(calls)==1
+    def choose(data):
+        picker.set_input_files({'name':'private.afjson','mimeType':'application/json','buffer':data})
+    choose(sample[:-1]+b',"memo":"synthetic"}')
+    expect(page.get_by_role('status')).to_contain_text('rejected')
+    assert len(calls)==1
+    page.reload()
+    choose(sample)
+    expect(page.get_by_role('status')).to_contain_text('Local preview')
+    assert calls[-1]==('/api/personal/check',None)
+    page.get_by_role('button',name='Import verified snapshot').click()
+    expect(page.get_by_role('status')).to_contain_text('Verified snapshot')
+    assert [b for _,b in calls if b]==[sample.decode()]
+    page.reload()
+    expect(page.get_by_role('status')).to_contain_text('Verified snapshot')
+    for width in (360,800,1280):
+        page.set_viewport_size({'width':width,'height':860})
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.get_by_role('button',name='Review rollback').click()
+    page.get_by_role('button',name='Confirm rollback').click()
+    expect(picker).to_be_visible()
+    assert not stored
+    browser.close()
+    print('PASS picker, no transmission of rejected file, preflight, approval, import, reload, widths, rollback')

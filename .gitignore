@@ -10,3 +10,6 @@ dist/
 .openai/hosting.json
 .env*
 .dev.vars*
+*.afjson
+*.afbackup
+*.afkey

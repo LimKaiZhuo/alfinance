@@ -96,6 +96,7 @@ async function handle(req,env) {
   if (search) return missing()
   const read = req.method==='GET'
   if (read && Object.hasOwn(assets,path)) return send(200,...assets[path])
+  if (path==='/api/personal'||path.startsWith('/api/personal/')) return personal(req,env,owner,path,origin)
   const file = read && /^\/api\/files\/[a-f0-9]{64}$/.test(path)
   const write = req.method==='POST' && path==='/api/actions'
   if (!write && !file && !(read && path==='/api/state')) return missing()

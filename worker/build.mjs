@@ -9,9 +9,10 @@ const read = path => readFileSync(path, 'utf8')
 const fixtures = {receipt:read('fixtures/receipt.svg'), statement:read('fixtures/uob.json')}
 const media = {html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'}
 const assets = {}
-for (const name of ['index.html','main.js','style.css','alfie.svg','wash.svg','birds.svg','seal.svg']) {
+for (const name of ['index.html','personal.html','personal.js','main.js','style.css','alfie.svg','wash.svg','birds.svg','seal.svg']) {
   assets[name==='index.html'?'/':'/'+name] = [read('public/'+name),media[name.split('.').pop()]]
 }
+assets['/snapshot.mjs']=[read('src/snapshot.mjs'),'text/javascript']
 const projections = {}
 for (const actions of [[],['receipt'],['statement'],['receipt','statement']]) {
   const dir = mkdtempSync('.acceptance-')
@@ -30,7 +31,7 @@ for (const actions of [[],['receipt'],['statement'],['receipt','statement']]) {
   }
 }
 mkdirSync('dist/server',{recursive:true})
-const source = [read('src/commands.mjs'),read('src/portfolio.mjs'),read('worker/handler.mjs')]
+const source = [read('src/snapshot.mjs'),read('worker/personal.mjs'),read('src/commands.mjs'),read('src/portfolio.mjs'),read('worker/handler.mjs')]
   .map(s=>s.replace(/^export (const|function) /gm, '$1 ')).join('\n')
 writeFileSync('dist/server/index.js',
   'const {assets, fixtures, projections} = '+JSON.stringify({assets,fixtures,projections})+';\n'+source)

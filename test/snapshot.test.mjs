@@ -1,0 +1,67 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs'
+import {spawnSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
+import {inspectPacket} from '../src/snapshot.mjs'
+import {syntheticPacket} from './synthetic-packet.mjs'
+import worker from '../dist/server/index.js'
+
+test('Local filter rejects extra fields, broken controls, unknown classifications and unreleased holdings',()=>{
+  const p=syntheticPacket()
+  assert.equal(inspectPacket(p),JSON.stringify(p))
+  for (const mutate of [
+    x=>x.rows[0].memo='synthetic',x=>x.rows[0].id=x.rows[1].id,
+    x=>x.rows[0].category='Unapproved',x=>x.rows[0].status='Prediction',
+    x=>x.rows[1].date='2026-02-30',x=>x.accounts[0].bank='DBS',
+    x=>x.accounts[0].categories[0].net++,x=>x.accounts[0].closing++,
+    x=>x.positionTotals[0].released=false,x=>x.positionTotals[0].nav='9',
+    x=>x.positions[0].units='0.1234567891234',x=>x.positionTotals[0].date='2026-01-01',
+    x=>x.positions[0].instrument='Q123',x=>x.accounts[0].alias='A0001',
+    x=>x.positions.push(x.positions[0]),x=>x.rows[0].amount=1.5,
+    x=>x.positionTotals[0].hidden={text:'synthetic'},x=>x.asOf='2020-01-01'
+  ]) {
+    const copy=structuredClone(p)
+    mutate(copy)
+    assert.throws(()=>inspectPacket(copy))
+  }
+})
+
+test('Offline CLI generates stable keyed row IDs, verifies recovery and never echoes source fields',t=>{
+  const dir=mkdtempSync('.acceptance-')
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const run=(args,obj)=>spawnSync(process.execPath,['tools/prepare-snapshot.mjs',...args],
+    {input:JSON.stringify(obj??{}),encoding:'utf8'})
+  const key=dir+'/key', out=dir+'/one'
+  assert.equal(run(['init',key]).status,0)
+  const sample=syntheticPacket()
+  sample.rows=sample.rows.map(({id,...row})=>({sourceKey:id,...row}))
+  const first=run(['prepare',key,out,out],sample)
+  assert.equal(first.status,0)
+  assert.ok(!first.stdout.includes('opening')&&!first.stdout.includes('nav'))
+  const packet=readFileSync(out+'.afjson','utf8')
+  assert.ok(!packet.includes('sourceKey'))
+  assert.notEqual(JSON.parse(packet).rows[0].id,sample.rows[0].sourceKey)
+  assert.notEqual(JSON.parse(packet).rows[0].id,JSON.parse(packet).rows[1].id)
+  assert.equal(JSON.parse(first.stdout).sha256,createHash('sha256').update(packet).digest('hex'))
+  assert.equal(run(['verify',key,out+'.afbackup']).stdout,first.stdout)
+  assert.equal(run(['prepare',key,dir+'/two',dir+'/other'],sample).stdout,first.stdout)
+  const backup=readFileSync(out+'.afbackup')
+  backup[39]^=1
+  writeFileSync(dir+'/bad',backup)
+  assert.notEqual(run(['verify',key,dir+'/bad']).status,0)
+  sample.rows[0].memo='never-echo'
+  const rejected=run(['prepare',key,dir+'/rejected',dir+'/rejected'],sample)
+  assert.notEqual(rejected.status,0)
+  assert.equal(rejected.stdout,'')
+  assert.ok(!rejected.stderr.includes('never-echo'))
+})
+
+test('Personal API remains closed without a separately verified Site-specific owner pin',async()=>{
+  const env={FICTIONAL_PILOT:'owner-only',PILOT_OWNER:'owner@example.invalid'}
+  for (const [path,method] of [['','GET'],['/import','POST'],['/check','POST'],['/undo','POST']]) {
+    const res=await worker.fetch(new Request('https://pilot.example.invalid/api/personal'+path,
+      {method,headers:{'oai-authenticated-user-id':'fictional','oai-authenticated-user-email':env.PILOT_OWNER}}),env)
+    assert.equal(res.status,403)
+  }
+})
