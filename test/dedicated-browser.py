@@ -13,7 +13,6 @@ mount="""
   const {enabled,approved}=await api('/drive')
   drivePanel({main,element,control,lock,ready:enabled,operation:'import',
     action:()=>api('/drive/import',approved,'{}'),finish:()=>start(approved)})
-  return
 """
 def route(r):
     req=r.request
@@ -28,7 +27,9 @@ def route(r):
     elif path=='/api/personal/drive/import':
         assert req.method=='POST' and req.post_data=='{}' and req.headers['x-snapshot-digest']==digest
         state['calls']+=1
-        if state.get('failed'):
+        if state.get('expired'):
+            r.fulfill(json={'status':'reconnect'})
+        elif state.get('failed'):
             r.fulfill(status=403,body='private error')
         else:
             state['saved']=True
@@ -62,6 +63,18 @@ with sync_playwright() as pw:
         page.reload()
         expect(page.get_by_text('Drive is disconnected.',exact=False)).to_be_visible()
         expect(button).to_have_count(0)
+        expect(page.get_by_label('Choose prepared snapshot')).to_be_visible()
+        state.update(enabled=True,expired=True)
+        page.reload()
+        page.get_by_role('checkbox').check()
+        button.click()
+        expect(page.locator('#status')).to_contain_text('reconnect only the dedicated account')
+        expect(button).to_have_count(0)
+        page.get_by_role('button',name='Reload ledger').click()
+        expect(button).to_be_disabled()
+        expect(page.get_by_label('Choose prepared snapshot')).to_be_visible()
+        assert state['calls']==1
+        state['expired']=False
         for failed in [True,False]:
             state.update(enabled=True,failed=failed)
             page.reload()
@@ -75,7 +88,7 @@ with sync_playwright() as pw:
         page.reload()
         expect(page.locator('#status')).to_contain_text('Verified snapshot')
         expect(button).to_have_count(0)
-        assert state['calls']==2
+        assert state['calls']==3
         state.update(saved=False,image=True)
         page.reload()
         save=page.get_by_role('button',name='Save and link image')
@@ -83,7 +96,7 @@ with sync_playwright() as pw:
         page.get_by_role('checkbox').check()
         save.click()
         expect(page.locator('#status')).to_have_text('Image linked')
-        assert state['calls']==2
+        assert state['calls']==3
         page.close()
     browser.close()
-print('PASS owner-only panel, disconnected, failed, duplicate click, fresh ledger at four widths')
+print('PASS owner-only panel, manual picker, disconnected, reconnect, failed, duplicate click, fresh ledger at four widths')

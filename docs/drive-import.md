@@ -1,5 +1,7 @@
 # Restricted Drive import feasibility
 
+Follow the [security acceptance checklist](drive-security.md) before activation. The manual snapshot path remains independent.
+
 ## Existing deployment
 
 The version 10 Worker and manifest expose no Google connector and no MCP endpoint. Native Sites metadata reports `requires_byop=false` and the latest successful deployment reports `has_mcp=false`. The MCP connection lookup reports that this publication does not declare an MCP server. The project-specific Sites plugin eligibility operation is absent from the available tools. Eligibility is unknown. The hosting guides for D1 and R2 do not answer that question.

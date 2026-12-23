@@ -1,5 +1,7 @@
 # Private Drive evidence
 
+Follow the [security acceptance checklist](drive-security.md) before activation. The manual snapshot path remains independent.
+
 ## Verified limits
 
 The deployed Worker declares D1 and R2 only. Its attachment mode is off. Sites supports consented app actions, but this project's eligibility and hosted binary handoff have not been established. Authoring tools that can upload a local file reference do not establish support for a Worker to send browser bytes. The Sites integration guide requires project-specific eligibility before selecting an app. Read-only access cannot upload. Write access requests connector-wide permissions. Do not grant that access without review or assume file references from one environment work in another.

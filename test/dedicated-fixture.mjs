@@ -6,7 +6,7 @@ export function dedicated(operation='import'){
   const {owner,bytes:size,digest}=base.policy
   const primary='primary',delegate='dedicated'
   const policy={owner,bytes:size,digest,primary,delegate,imports:'imports',evidence:'evidence',file:'one'}
-  const context={...base.context,ownerAclVerified:true,reviewedImage:true,operation}
+  const context={...base.context,ownerAclVerified:true,reviewedImage:true,ownerRecoveryVerified:true,operation}
   delete context.googleOwner
   const bytes=new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'))
   const reservation={owner,hash:checksum(bytes),row:JSON.parse(standard).rows[0].id,snapshot:digest,
@@ -18,7 +18,7 @@ export function dedicated(operation='import'){
     if(role)acl.push({type:'user',id:created?primary:delegate,role})
     return files[id]={id,name,parents:parent?[parent]:[],ownedByMe:created,trashed:false,
       shared:!!role,version:'1',permissions:acl,owners:[{permissionId:acl[0].id}],
-      mimeType:'application/vnd.google-apps.folder',capabilities:{canAddChildren:role==='writer'}}
+      mimeType:'application/vnd.google-apps.folder',writersCanShare:false,capabilities:{canShare:created,canAddChildren:role==='writer'}}
   }
   item('imports','Imports',null,'reader')
   Object.assign(item('one','Approved','imports','reader'),{

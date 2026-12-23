@@ -11,7 +11,7 @@ export function drivePanel({main,element,control,lock,ready,action,finish,operat
     return
   }
   message.textContent=evidence?
-    'Review the redacted preview, document date and ledger entry before saving. The image goes to the dedicated Evidence folder.':
+    'Check the preview, date and entry. Keep a separate owner-only backup. The dedicated account owns the working image in Evidence.':
     'Only the approved snapshot in Alfinance / Imports will be read. Your recovery folder stays separate.'
   const label=element(card,'label',evidence?' I checked the redaction and selected entry.':' I want this verified snapshot in my personal ledger.')
   const confirm=element(label,'input')
@@ -24,6 +24,10 @@ export function drivePanel({main,element,control,lock,ready,action,finish,operat
     try{
       const {status}=await action()
       if(!card.isConnected||document.hidden)return
+      if(status==='reconnect'){
+        lock('Drive disconnected. Check the ledger first, then reconnect only the dedicated account. Nothing will retry automatically.')
+        return
+      }
       if(!(evidence?['linked','already linked']:['imported','already imported']).includes(status))throw Error()
       await finish()
     }catch{

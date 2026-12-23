@@ -1,6 +1,7 @@
 // Offline integration boundary, excluded from production. The host supplies one
 // owner-confirmed operation, protected policy and a short-lived dedicated session.
 // Never deserialize these capabilities or policy from a client or model.
+import {ReconnectRequired} from './drive-v3.mjs'
 import {maxPacket} from '../src/snapshot.mjs'
 import {readVerified} from './drive-import-spike.mjs'
 
@@ -10,7 +11,7 @@ const hash=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x)
 const folder='application/vnd.google-apps.folder'
 const scope='https://www.googleapis.com/auth/drive.file'
 const pathOK=ids=>ids.every(valid)&&new Set(ids).size===ids.length
-const unconfirmed={status:'unconfirmed'}
+const failure=e=>({status:e instanceof ReconnectRequired?'reconnect':'unconfirmed'})
 
 async function authorize({context:c,policy:p,adapter:a,args},operation){
   check(c?.trustedOwnerRequest===true && c.explicitConfirmation===true &&
@@ -58,7 +59,7 @@ export async function importDedicated(request){
     const result=await commit(raw,p.digest)
     check(result.digest===p.digest && typeof result.duplicate==='boolean' && result.readback===raw)
     return {status:result.duplicate?'already imported':'imported'}
-  }catch{return {...unconfirmed}}
+  }catch(e){return failure(e)}
 }
 
 async function destination(a,p,r){
@@ -66,7 +67,8 @@ async function destination(a,p,r){
   let parent=null
   for(const [i,id] of [p.evidence,...r.folders].entries()){
     const f=await inspect(a,p,id,parent,'writer')
-    check(f.mimeType===folder && f.name===names[i] && f.capabilities?.canAddChildren===true)
+    check(f.mimeType===folder && f.name===names[i] && f.capabilities?.canAddChildren===true &&
+      f.capabilities.canShare===false && f.writersCanShare===false)
     parent=id
   }
   return parent
@@ -79,7 +81,7 @@ export async function saveDedicated(request){
   try{
     const {adapter:a,policy:p,reservation:r,bytes,link}=request
     await authorize(request,'evidence')
-    check(request.context.reviewedImage===true && r.owner===p.owner &&
+    check(request.context.ownerRecoveryVerified===true && request.context.reviewedImage===true && r.owner===p.owner &&
       hash(r.snapshot)&&hash(r.row)&&hash(r.hash)&&r.snapshot===p.digest &&
       ['Receipt','Statement'].includes(r.kind)&&['jpg','png'].includes(r.extension)&&
       /^20\d\d-\d\d-\d\d$/.test(r.date)&&new Date(r.date).toISOString().slice(0,10)===r.date &&
@@ -94,15 +96,18 @@ export async function saveDedicated(request){
     const name=r.date+'-'+r.kind+'-'+digest+'.'+r.extension
     if(r.fresh===true){
       try{await a.create({id:r.file,parents:[parent],name,mimeType},data)}
-      catch{/* A lost response is resolved only through the reserved ID. */}
+      catch(e){
+        if(e instanceof ReconnectRequired)throw e
+        // Check an uncertain result only through the reserved ID.
+      }
     }
     const f=await inspect(a,p,r.file,parent,'writer',true)
-    check(f.mimeType===mimeType && f.name===name && f.size===String(data.length) &&
+    check(f.writersCanShare===false && f.mimeType===mimeType && f.name===name && f.size===String(data.length) &&
       f.sha256Checksum===digest && await a.principal()===p.delegate &&
       await destination(a,p,r)===parent)
     const result=await link({file:r.file,row:r.row,snapshot:r.snapshot,kind:r.kind,
       date:r.date,extension:r.extension,hash:r.hash})
     check(typeof result.duplicate==='boolean')
     return {status:result.duplicate?'already linked':'linked'}
-  }catch{return {...unconfirmed}}
+  }catch(e){return failure(e)}
 }

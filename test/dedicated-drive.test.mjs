@@ -131,7 +131,8 @@ test('Drive create uses generated ID, one parent, no update or permission grant'
     const meta=JSON.parse((await o.body.text()).split('\r\n')[3])
     assert.deepEqual(meta.parents,['receipts'])
     assert.equal(meta.id,r.file)
-    assert.deepEqual(Object.keys(meta).sort(),['id','mimeType','name','parents'])
+    assert.deepEqual(Object.keys(meta).sort(),['id','mimeType','name','parents','writersCanShare'])
+    assert.equal(meta.writersCanShare,false)
     writes++
     return Response.json({id:meta.id})
   })
