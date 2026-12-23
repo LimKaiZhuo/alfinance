@@ -1,8 +1,14 @@
 # Alfinance release status
 
-Version 8 is live on the existing owner-only Site. The bookmark displays the waiting state pending verification. Production contains no fictional balances or demo routes. No personal records have been imported. Runtime settings and the live URL stay private.
+Version 9 is live on the existing owner-only Site. The bookmark displays the waiting state pending verification. Production contains no fictional balances or demo routes. No personal records have been imported. Runtime settings and the live URL stay private.
 
 ## Current release
+
+- Version 9 uses application source `9c279be7e89feb88228a35a17eb4eeb8b037ddea` and Worker SHA-256 `0e9930c33df396999c176dd4fadcdf74ae65855ff3b8112f6796f0350ba3dcd0`. The two builds matched. The same private Site published successfully with one owner and no other grants. Both additive tables are present. No sharing change, secret rotation or production import. All 23 signed-out requests returned 401 and all 23 service-only requests returned 403, including attachment and identity paths. A separate visitor reported homepage denial. Direct authenticated API denial, a fresh matching owner check, independent key custody and production download recovery remain pending.
+- Passed 42 Node tests, 16 Python tests, four legacy Chromium scenarios, personal and evidence browser tests and local Worker import rehearsals for schemas 2 through 5. The built Worker passed fresh landing and owner confirmation, separate statement and released dates, a tiny positive position, link persistence and mobile through desktop widths with synthetic inputs. No physical foldable or laptop-off verification. Independent review reproduced hidden trailing image bytes and a re-link conflict after rollback. Named downloads now use re-encoded pixels and file uniqueness is scoped to each snapshot. No image upload, automatic Drive writer or permission verifier is enabled.
+- Follow the [transfer checklist](docs/transfer.md). Retain previous encrypted packets and audit history. Keep the supplement distinct from released holdings. Recover an approved version in isolation before promotion. Retain the additive schema on rollback and never revert below support for the active packet. Historical results below describe earlier versions only.
+
+## Version 8 history
 
 - Version 8 uses application source `a6f2d3ca2eb5d67a71ba0df3d3ea3f8a86cff2d6` and Worker SHA-256 `53640bfb0b94026cb03555824dc5e21ee068d99022089abad623306f08b978cd`. Both builds matched. No access, schema migration or credential changes. The existing private publication succeeded, with one owner and no extra grants. All 19 signed-out routes returned 401 and 19 service-only probes returned 403.
 - [Verified release procedure](docs/transfer.md) preserves the published NAV and reports the signed difference separately. A new packet format accepts only independently explained IBKR FX differences. Tiger observations do not qualify. The authenticated source check stays on the owner device. Never use submitted proof fields alone to authorize import.
