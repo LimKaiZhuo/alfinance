@@ -65,11 +65,21 @@ function summary(packet,parent=main,holdingsOnly=false) {
   if (!holdingsOnly) for (const r of packet.rows)
     line(account.get(r.alias),r.date+' · '+r.category+' · '+r.status+' · '+r.id.slice(0,8),cents(r.amount))
   if (!packet.positionTotals.length) element(parent,'p','No published holdings in this snapshot.')
+  if (!packet.positionTotals.some(t=>t.broker==='Tiger'))
+    element(parent,'p','Tiger unavailable · No finalized release in this snapshot.')
   for (const t of packet.positionTotals) {
     const card=element(parent,'section')
     element(card,'h2',t.broker+' · '+t.currency)
     element(card,'p','Published holdings as of '+t.date)
     line(card,'NAV · '+t.currency,t.nav)
+    if (t.reconciliation) {
+      const proof=element(card,'details')
+      element(proof,'summary','Source rounding · '+t.currency)
+      line(proof,'Published NAV',t.nav)
+      line(proof,'Calculated NAV',t.reconciliation.calculated)
+      line(proof,'Calculated minus published',t.reconciliation.difference)
+      element(proof,'p','The difference comes from converting trade-date cash. The ledger keeps the published NAV.')
+    }
     if (t.groups) {
       line(card,'Shares · '+t.currency,t.stock)
       line(card,'Cash in NAV · '+t.currency,t.navCash)

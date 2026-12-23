@@ -24,3 +24,13 @@ export function mixedPacket() {
       {currency:'USD',count:0,value:'0',trade:'1',settled:'1',rate:'1',rateDate:next.date}]}]
   return packet
 }
+
+export function roundedPacket(){
+  const packet=mixedPacket()
+  packet.schema=4
+  packet.positionTotals.pop()
+  const t=packet.positionTotals[0]
+  t.groups[1].trade='1.001'
+  t.reconciliation={scale:2,calculated:'8.75135',difference:'0.00135'}
+  return packet
+}

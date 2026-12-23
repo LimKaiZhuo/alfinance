@@ -3,9 +3,9 @@ import {Miniflare} from 'miniflare'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {syntheticPacket,mixedPacket} from '../test/synthetic-packet.mjs'
+import {syntheticPacket,mixedPacket,roundedPacket} from '../test/synthetic-packet.mjs'
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
-const sample=process.argv.includes('--mixed')?mixedPacket:syntheticPacket
+const sample=process.argv.includes("--rounded")?roundedPacket:process.argv.includes('--mixed')?mixedPacket:syntheticPacket
 const text=JSON.stringify(sample())
 const digest=hash(text)
 const email='owner@example.invalid', id='synthetic-id'

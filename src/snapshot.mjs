@@ -19,7 +19,7 @@ export function inspectPacket(packet) {
     return BigInt(whole+fraction.padEnd(12,'0'))*(s.startsWith('-')?-1n:1n)
   }
   exact(packet,'schema asOf accounts rows positions positionTotals')
-  requireOK([2,3].includes(packet.schema) && date(packet.asOf))
+  requireOK([2,3,4].includes(packet.schema) && date(packet.asOf))
   for (const list of [packet.accounts,packet.rows,packet.positions,packet.positionTotals])
     requireOK(Array.isArray(list))
   requireOK(packet.accounts.length>0 && packet.accounts.length<=99)
@@ -84,14 +84,18 @@ export function inspectPacket(packet) {
   }
   const released = new Set()
   requireOK(packet.schema===2 || packet.positionTotals.length>0)
+  // Schema 4 is limited to one verified IBKR release. Its exact source
+  // reconciliation is checked offline before approving the whole packet hash.
+  const precision=packet.schema===4
+  requireOK(!precision || packet.positionTotals.length===1)
   for (const target of packet.positionTotals) {
-    if (packet.schema===3) {
-      exact(target,'date broker currency count groups stock navCash nav released')
+    if (packet.schema>=3) {
+      exact(target,'date broker currency count groups stock navCash nav released'+(precision?' reconciliation':''))
       group(target)
       requireOK(!released.has(target.broker) && target.released===true &&
         Array.isArray(target.groups) && target.groups.length>0 && target.groups.length<=5)
       released.add(target.broker)
-      let count=0, stock=0n, trade=0n
+      let count=0, stock=0n, trade=0n, converted=false
       const seen=new Set(), unit=decimal('1')
       for (const g of target.groups) {
         exact(g,'currency count value settled trade rate rateDate')
@@ -105,12 +109,34 @@ export function inspectPacket(packet) {
         // full product scale. No cent tolerance, FX lookup or balancing entry.
         stock+=t.value*rate
         trade+=cash*rate
+        if (g.currency!==target.currency && cash>0n && rate!==unit) converted=true
         count+=t.count
         seen.add(g.currency)
         totals.delete(key)
       }
+      const nav=decimal(target.nav)*unit, cash=decimal(target.navCash)*unit
       requireOK(count===target.count && stock===decimal(target.stock)*unit &&
-        trade===decimal(target.navCash)*unit && stock+trade===decimal(target.nav)*unit)
+        cash>=0n && stock+cash===nav)
+      if (!precision) requireOK(trade===cash)
+      else {
+        const proof=target.reconciliation
+        exact(proof,'scale calculated difference')
+        requireOK(converted && target.broker==='IBKR' && Number.isInteger(proof.scale) &&
+          proof.scale>=2 && proof.scale<=12)
+        // Multiplying two 12-place decimals can require 24 fractional digits.
+        const product = s => {
+          requireOK(match(s,/^-?(?:0|[1-9]\d{0,10})(?:\.\d{1,24})?$/))
+          const [whole,frac='']=s.replace('-','').split('.')
+          return BigInt(whole+frac.padEnd(24,'0'))*(s.startsWith('-')?-1n:1n)
+        }
+        const difference=product(proof.difference)
+        const magnitude=difference<0n?-difference:difference
+        const navUnit=10n**BigInt(24-proof.scale)
+        const halfCent=5n*10n**21n
+        requireOK(nav%navUnit===0n && stock+trade===product(proof.calculated) &&
+          difference===trade-cash && magnitude>0n && magnitude<=navUnit &&
+          magnitude<halfCent)
+      }
       continue
     }
     exact(target,'date broker currency count value cash nav released')

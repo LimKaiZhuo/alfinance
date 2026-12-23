@@ -1,4 +1,4 @@
-"""Pure release reconciliation. No filenames, SQL, network, keys or owner identifiers."""
+"""Local release checks. Only the authenticated reader may supply a precision exception."""
 from decimal import Decimal, localcontext
 import re
 
@@ -16,7 +16,85 @@ def supported(currency):
     require(currency in ('SGD', 'USD', 'HKD', 'GBP', 'EUR'), 'currency')
 
 
-def reconcile(releases, cutoff):
+def _product(value):
+    require(isinstance(value, str) and re.fullmatch(
+        r"-?(?:0|[1-9][0-9]{0,10})(?:\.[0-9]{1,24})?", value), 'source-precision')
+    return Decimal(value)
+
+
+def _published_difference(db, r, stock, trade, groups):
+    # This is the same transaction in which the KZ reader checked the active
+    # publication. A packet flag, a detached tolerance or a draft cannot qualify.
+    rev = r.get('revision')
+    require(r['broker'] == 'IBKR' and db is not None and db.in_transaction and
+            db.execute('PRAGMA query_only').fetchone()[0] == 1 and rev and
+            rev in getattr(db, '_authenticated_revisions', ()), 'verified-reader')
+    rows = db.execute("""
+      SELECT DISTINCT c.expected_value,c.actual_value,c.delta_value,c.tolerance_value,
+                      c.tolerance_scale,n.stock_value,n.cash,n.total_nav
+      FROM investment_active_ledger_revisions a
+      JOIN investment_ledger_revisions r ON r.id=a.ledger_revision_id
+        AND r.brokerage_account_id=a.brokerage_account_id
+      JOIN brokerage_accounts b ON b.id=a.brokerage_account_id
+      JOIN investment_revision_reconciliations c ON c.ledger_revision_id=r.id
+      JOIN investment_batch_sources s ON s.batch_id=r.batch_id
+      JOIN nav_snapshots n ON n.source_file_id=s.source_file_id
+        AND n.brokerage_account_id=b.id AND n.report_date=r.through_date
+        AND n.base_currency=b.base_currency
+      WHERE r.id=? AND r.state='finalized' AND b.is_active=1 AND b.broker='ibkr'
+        AND r.through_date=? AND b.base_currency=? AND c.as_of_date=r.through_date
+        AND c.reconciliation_type='nav_reconciliation' AND c.state='passed'
+        AND c.tolerance_kind='source_precision'
+    """, (rev, r['date'], r['currency'])).fetchall()
+    require(len(rows) == 1, 'published-control')
+    expected, actual, delta, tolerance, scale, observed_stock, cash, total = rows[0]
+    require(type(scale) is int and 2 <= scale <= 12, 'published-scale')
+    unit = Decimal(1).scaleb(-scale)
+    require(exact(tolerance) == unit and exact(total) % unit == 0, 'published-unit')
+    require(stock == exact(observed_stock) and exact(cash) == exact(r['nav_cash']) >= 0 and
+            exact(total) == exact(expected) == exact(r['nav']), 'published-components')
+    # Re-read the original release rather than trusting totals alone. Both
+    # exact and inexact paths bind each cash currency and rate to this batch.
+    native = db.execute("""
+        SELECT DISTINCT c.currency, c.ending_settled_cash, c.ending_trade_cash
+        FROM investment_ledger_revisions r
+        JOIN investment_batch_sources s ON s.batch_id=r.batch_id
+        JOIN cash_balance_snapshots c ON c.source_file_id=s.source_file_id
+          AND c.brokerage_account_id=r.brokerage_account_id
+          AND c.period_to_date=r.through_date
+        WHERE r.id=?
+    """, (rev,))
+    require({(c,exact(s),exact(t)) for c,s,t in native} ==
+            {(g['currency'],exact(g['settled']),exact(g['trade'])) for g in groups}, 'batch-cash')
+    rates = {}
+    for cur, value in db.execute("""
+        SELECT f.from_currency, f.rate FROM investment_ledger_revisions r
+        JOIN investment_batch_sources s ON s.batch_id=r.batch_id
+        JOIN investment_fx_rates f ON f.source_file_id=s.source_file_id
+          AND f.brokerage_account_id=r.brokerage_account_id AND f.report_date=r.through_date
+        WHERE r.id=? AND f.to_currency=?
+    """, (rev, r['currency'])):
+        if cur in r['cash']:
+            rates.setdefault(cur, set()).add(exact(value))
+    foreign = False
+    for g in groups:
+        cur = g['currency']
+        if cur != r['currency']:
+            require(rates.get(cur) == {exact(g['rate'])}, 'batch-rate')
+            foreign |= exact(g['trade']) > 0 and exact(g['rate']) != 1
+    diff = trade - exact(cash)
+    # KZ checks the separate cash precision when publishing. The total scale
+    # is only a NAV bound. We additionally exclude a half-cent tie or larger.
+    require(stock + trade == _product(actual) and
+            diff == _product(delta) == _product(actual) - exact(expected) and
+            abs(diff) <= unit and abs(diff) < Decimal('0.005'), 'source-difference')
+    if not diff:
+        return None
+    require(foreign, 'unexplained-cash')
+    return dict(scale=scale, calculated=actual, difference=delta)
+
+
+def reconcile(releases, cutoff, *, publication_db=None):
     """Compare authenticated read-model outputs against independent batch observations.
 
     Private inputs are keyed by local account and instrument only on the source
@@ -79,8 +157,15 @@ def reconcile(releases, cutoff):
                 groups.append(dict(currency=currency, count=count, value=native,
                                    settled=settled, trade=trading, rate=rate, rateDate=date))
             require(groups and stock == exact(r['stock']), 'stock-conversion')
-            require(trade == exact(r['nav_cash']), 'cash-conversion')
+            extra = {}
+            if publication_db is not None or 'revision' in r:
+                require(len(releases) == 1, 'release-scope')
+                proof = _published_difference(publication_db, r, stock, trade, groups)
+                if proof:
+                    extra['reconciliation'] = proof
+            else:
+                require(trade == exact(r['nav_cash']), 'cash-conversion')
             totals.append(dict(broker=broker, date=date, currency=base, count=len(names),
                                groups=groups, stock=r['stock'], navCash=r['nav_cash'],
-                               nav=r['nav'], released=True))
+                               nav=r['nav'], released=True, **extra))
     return positions, totals

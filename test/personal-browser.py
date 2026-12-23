@@ -6,7 +6,7 @@ import subprocess
 from playwright.sync_api import sync_playwright, expect
 
 sample = subprocess.check_output(['node', '--input-type=module', '-e',
-    'import {mixedPacket} from "./test/synthetic-packet.mjs"; process.stdout.write(JSON.stringify(mixedPacket()))'])
+    'import {roundedPacket} from "./test/synthetic-packet.mjs"; process.stdout.write(JSON.stringify(roundedPacket()))'])
 calls = []
 stored = {}
 files = {'/':'public/personal.html','/personal.html':'public/personal.html','/personal.js':'public/personal.js',
@@ -68,7 +68,7 @@ with sync_playwright() as pw:
     page.goto('https://pilot.example.invalid/')
     expect(page.get_by_role('status')).to_contain_text('Verified snapshot · As of 2026-01-03')
     for label in ['Statement coverage · 2026-01-01 to 2026-01-03','Published holdings as of 2026-01-02',
-                  'Published holdings as of 2026-01-03']:
+                  "Tiger unavailable · No finalized release in this snapshot."]:
         expect(page.get_by_text(label,exact=True)).to_be_visible()
     page.get_by_text('2 entries',exact=True).click()
     for label in ['Other · R01 · 11111111','Unclassified · R02 · 22222222']:
@@ -92,10 +92,14 @@ with sync_playwright() as pw:
     click('Undo check')
     expect(page.get_by_text('2 entries · 0 checked this session')).to_be_visible()
     click('Holdings')
-    for label in ['SGD balances','1 USD = 1.35 SGD · 2026-01-02','NAV · SGD','8.75']:
+    for label in ['SGD balances','1 USD = 1.35 SGD · 2026-01-02','NAV · SGD']:
         expect(page.get_by_text(label,exact=True)).to_be_visible()
-    assert page.get_by_text('USD balances',exact=True).count()==2
-    expect(page.locator('section')).to_have_count(2)
+    expect(page.locator('section > .spread').filter(has=page.get_by_text('NAV · SGD',exact=True))).to_contain_text('8.75')
+    assert page.get_by_text('USD balances',exact=True).count()==1
+    page.get_by_text('Source rounding · SGD',exact=True).click()
+    for label in ['8.75135','0.00135']:
+        expect(page.get_by_text(label,exact=True)).to_be_visible()
+    expect(page.locator('section')).to_have_count(1)
     for width in (320,380,749,827,1280):
         page.set_viewport_size({'width':width,'height':860})
         for section in ['Ledger','Review','Holdings','Backup','Home']:

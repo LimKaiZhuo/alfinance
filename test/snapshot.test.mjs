@@ -120,3 +120,36 @@ test('Each published broker independently reconciles native holdings and cash to
     assert.throws(()=>inspectPacket(p))
   }
 })
+
+import {roundedPacket} from './synthetic-packet.mjs'
+test('IBKR cash precision is independently bounded, signed and cannot hide a stock error',()=>{
+  const p=roundedPacket()
+  assert.equal(inspectPacket(p),JSON.stringify(p))
+  for(const mutate of [
+    (t,r)=>r.difference='-0.00135',
+    (t,r)=>r.difference='0.001350000000000000000001',
+    (t,r)=>r.calculated='8.75',
+    (t,r)=>r.scale=3,
+    (t,r)=>r.scale=1,
+    (t,r)=>r.scale='2',
+    (t,r)=>r.hidden='x',
+    (t,r)=>t.navCash='2.2501',
+    (t,r)=>delete t.reconciliation,
+    (t,r)=>t.groups[1].rateDate='2026-01-01',
+    (t,r)=>{t.stock='6.51';t.navCash='2.24'},
+    (t,r)=>{t.groups[1].trade='1.01';r.calculated='8.7635';r.difference='0.0135'},
+    (t,r)=>{t.groups[0].trade='0.905';t.groups[1].trade='1';r.calculated='8.755';r.difference='0.005'},
+    (t,r)=>{t.groups[1].trade='1';r.calculated='8.75';r.difference='0'}
+  ]) {
+    const changed=roundedPacket(), t=changed.positionTotals[0]
+    mutate(t,t.reconciliation)
+    assert.throws(()=>inspectPacket(changed))
+  }
+  const t=p.positionTotals[0]
+  t.groups[1].trade='0.999'
+  t.reconciliation={scale:2,calculated:'8.74865',difference:'-0.00135'}
+  assert.equal(inspectPacket(p),JSON.stringify(p))
+  p.schema=3
+  delete t.reconciliation
+  assert.throws(()=>inspectPacket(p))
+})

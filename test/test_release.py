@@ -79,3 +79,82 @@ class TestRelease(unittest.TestCase):
                 reconcile([r],'2026-01-03')
         with self.assertRaises(Rejected):
             reconcile([fixture(),fixture()],'2026-01-03')
+
+
+class TestPublishedDifference(unittest.TestCase):
+    def check(self, change='', authenticated=True, trading='1.001'):
+        import sqlite3
+        class ReadView(sqlite3.Connection):
+            pass
+        db=sqlite3.connect(':memory:',factory=ReadView)
+        self.addCleanup(db.close)
+        db.executescript("""
+        CREATE TABLE brokerage_accounts(id,broker,base_currency,is_active);
+        INSERT INTO brokerage_accounts VALUES('a','ibkr','SGD',1);
+        CREATE TABLE investment_active_ledger_revisions(brokerage_account_id,ledger_revision_id);
+        INSERT INTO investment_active_ledger_revisions VALUES('a','r');
+        CREATE TABLE investment_ledger_revisions(id,state,brokerage_account_id,through_date,batch_id);
+        INSERT INTO investment_ledger_revisions VALUES('r','finalized','a','2026-01-02','b');
+        CREATE TABLE investment_batch_sources(batch_id,source_file_id);
+        INSERT INTO investment_batch_sources VALUES('b','f');
+        CREATE TABLE cash_balance_snapshots(source_file_id,brokerage_account_id,period_to_date,currency,ending_settled_cash,ending_trade_cash);
+        INSERT INTO cash_balance_snapshots VALUES('f','a','2026-01-02','SGD','0.9','0.9'),('f','a','2026-01-02','USD','0.8','1.001');
+        CREATE TABLE investment_fx_rates(source_file_id,brokerage_account_id,report_date,from_currency,to_currency,rate);
+        INSERT INTO investment_fx_rates VALUES('f','a','2026-01-02','USD','SGD','1.35');
+        CREATE TABLE nav_snapshots(source_file_id,brokerage_account_id,report_date,base_currency,stock_value,cash,total_nav);
+        INSERT INTO nav_snapshots VALUES('f','a','2026-01-02','SGD','6.5','2.25','8.75');
+        CREATE TABLE investment_revision_reconciliations(ledger_revision_id,as_of_date,reconciliation_type,state,
+         expected_value,actual_value,delta_value,tolerance_kind,tolerance_value,tolerance_scale);
+        INSERT INTO investment_revision_reconciliations VALUES('r','2026-01-02','nav_reconciliation','passed',
+         '8.75','8.75135','0.00135','source_precision','0.01',2);
+        """+change)
+        db._authenticated_revisions=frozenset(['r'] if authenticated else [])
+        db.execute('PRAGMA query_only=ON')
+        db.execute('BEGIN')
+        r=fixture()
+        r['revision']='r'
+        r['cash']['USD']=[(r['date'],'0.8',trading)]
+        return reconcile([r],r['date'],publication_db=db)
+
+    def test_only_attested_bounded_evidence(self):
+        positions, totals=self.check()
+        t=totals[0]
+        self.assertEqual(t['nav'],'8.75')
+        self.assertEqual(t['reconciliation'],dict(scale=2,calculated='8.75135',difference='0.00135'))
+        packet=json.loads(subprocess.check_output(['node','--input-type=module','-e',
+            'import {roundedPacket} from "./test/synthetic-packet.mjs";console.log(JSON.stringify(roundedPacket()))']))
+        packet.update(positions=positions,positionTotals=totals)
+        for row in packet['rows']:
+            row['sourceKey']=row.pop('id')
+        with TemporaryDirectory() as directory:
+            key=str(Path(directory,'key'))
+            prefix=str(Path(directory,'verified'))
+            cli=['node','tools/prepare-snapshot.mjs']
+            subprocess.run(cli+['init',key],check=True)
+            report=subprocess.check_output(cli+['seal',key,prefix],input=json.dumps(packet).encode())
+            self.assertEqual(json.loads(report)['schema'],4)
+            self.assertEqual(report,subprocess.check_output(cli+['restore',key,prefix+'.afbackup',prefix],input=report))
+            self.assertEqual(json.loads(Path(prefix+'.afjson').read_text())['positionTotals'],totals)
+
+    def test_fail_closed(self):
+        update='UPDATE investment_revision_reconciliations SET '
+        for change in ["UPDATE cash_balance_snapshots SET ending_trade_cash='1'",
+                       "UPDATE investment_fx_rates SET rate='1.3501'",
+                       "UPDATE investment_fx_rates SET report_date='2026-01-01'",
+                       "UPDATE brokerage_accounts SET broker='tiger'",
+                       "UPDATE investment_ledger_revisions SET state='draft'",
+                       "DELETE FROM investment_active_ledger_revisions",
+                       "UPDATE nav_snapshots SET cash='2.251'",
+                       "UPDATE nav_snapshots SET source_file_id='new'",
+                       update+"as_of_date='2026-01-01'",update+"state='failed'",
+                       update+"tolerance_kind='other'",update+"delta_value='-0.00135'",
+                       update+"actual_value='8.751'",update+"tolerance_value='1'",
+                       update+"tolerance_value='0.001',tolerance_scale=3"]:
+            with self.subTest(change=change), self.assertRaises(Rejected):
+                self.check(change)
+        with self.assertRaises(Rejected):
+            self.check(trading='1')
+        with self.assertRaises(Rejected):
+            self.check(authenticated=False)
+        with self.assertRaises(Rejected):
+            self.check("UPDATE cash_balance_snapshots SET ending_trade_cash='1.005' WHERE currency='USD';"+update+"actual_value='8.75675',delta_value='0.00675'",trading='1.005')
