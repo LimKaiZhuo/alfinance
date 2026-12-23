@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';connect-src 'self';form-action 'none';base-uri 'none'">
+<title>Alfie Finance · Private staging</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(#edf3f8,#f6f7f9 550px);min-height:100vh;color:#152b40;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;--grey:#506277;--green:#006c58;--edge:#dfe6ee;--blue:#175aaa}
+main{max-width:1050px;margin:auto;padding:25px 30px 60px}.row,header,.brand,nav,.flex,.tools,.line,.bar{display:flex;align-items:center;gap:10px}header,.row,.line{justify-content:space-between}.brand{letter-spacing:-.5px;font-weight:720;font-size:18px}.pill{background:#e1efec;color:#075f53;border-radius:20px;padding:5px 10px;font-size:12px;font-weight:650}
+nav{background:#dae4ed;padding:4px;border-radius:16px;gap:3px}button,select,.btn,input{font:inherit;color:inherit;border:0;border-radius:11px;padding:10px 14px;background:white;min-height:42px;cursor:pointer;font-weight:600;font-size:14px}button:hover,.btn:hover{box-shadow:inset 0 0 0 2px #9fb8d4}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,.btn:focus-within{outline:3px solid #2569b8;outline-offset:2px}
+nav button{background:transparent;color:#456078;padding:8px 20px;min-height:36px}nav [aria-pressed=true]{background:white;box-shadow:0 2px 7px #1a385011;color:#142739}.primary{background:var(--blue);color:white}.sec{color:var(--blue);background:#edf4fc}summary{cursor:pointer;font-weight:600;padding:11px 0}summary:hover{text-decoration:underline}h1,h2,h3,p{margin:0}h1{font-size:clamp(31px,4vw,44px);letter-spacing:-.05em;line-height:1.08}h2{font-size:21px;letter-spacing:-.032em;line-height:1.25;margin:3px 0 12px}h3{font-size:16px;letter-spacing:-.02em}p,small,.sub{color:var(--grey);font-size:14px}.eyebrow{display:block;font-size:11px;font-weight:750;letter-spacing:.09em;text-transform:uppercase;color:var(--green);margin-bottom:7px}
+.tools{justify-content:space-between;margin:35px 0 17px;flex-wrap:wrap}.flex{flex-wrap:wrap}.card,details.section{background:white;border:1px solid #112e4810;border-radius:21px;padding:21px 23px;margin-top:14px;box-shadow:0 7px 24px #16365006;min-width:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.hero{background:linear-gradient(120deg,#142f4f 10%,#255064 100%);color:white;position:relative;overflow:hidden}.hero p,.hero small{color:#d0e5eb}.hero .eyebrow{color:#98e6d1}.number{font-size:36px;font-weight:670;letter-spacing:-.045em;margin:0 0 8px;line-height:1.15;font-variant-numeric:tabular-nums}
+.line{padding:11px 0;border-top:1px solid var(--edge);font-variant-numeric:tabular-nums;min-width:0}.hero .line{border-color:#ffffff30}.line strong,.line span,.row strong,.row span{overflow-wrap:anywhere;min-width:0}.line b,.amount{white-space:nowrap;flex:none;font-size:15px;font-variant-numeric:tabular-nums}.line p{font-size:13px;margin-top:3px}.bar{margin:4px 0 13px;background:#e7eef6;height:7px;border-radius:8px;overflow:hidden}.bar i{display:block;background:#138575;height:100%;border-radius:8px}.warn{background:#fff5df;color:#77400e;border-color:#ebcb904f}.warn p,.warn .eyebrow{color:#80491b}.warn h2{margin-bottom:4px}.warn .sec{color:#84450d;background:#ffffffc9}
+.empty{text-align:center;max-width:640px;margin:50px auto;background:white;border:1px solid #dfe7ec;border-radius:28px;padding:38px 30px}.empty svg{display:block;margin:auto auto 20px}.empty h1{font-size:33px}.empty p{max-width:450px;margin:14px auto 20px}.empty small{display:block;margin-top:20px}.file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+section p+p{margin-top:6px}.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}.actions label{display:flex;align-items:center;gap:6px;font-size:13px}.actions input{margin:0;min-height:20px}input[type=search]{font-weight:400;background:#eff3f7;width:100%;margin:10px 0;cursor:text}
+.item{padding:13px 0;border-top:1px solid var(--edge);overflow-wrap:anywhere}.item .line{border:0;padding:0}.item p{font-size:13px}.note{margin:14px 0;color:#475b71;font-size:13px}.error{background:#ffeedb;border-radius:13px;padding:11px 16px;margin-top:16px;color:#773708;overflow-wrap:anywhere}details.section{padding-top:9px;padding-bottom:9px}#notice:empty{display:none}.small{font-size:13px}footer{margin-top:23px;font-size:12px;color:var(--grey);text-align:center}
+@media(max-width:740px){main{padding:16px 14px 34px}header{flex-wrap:wrap}.brand{font-size:17px}nav{order:3;width:100%}nav button{flex:1;padding:8px 5px}.grid{grid-template-columns:1fr;gap:0}.card,details.section{padding:16px;border-radius:17px}.tools{margin:24px 0 11px}.tools h1{width:100%}.row{flex-wrap:wrap}.number{font-size:31px}.empty{margin:22px 0;padding:28px 16px}.empty h1{font-size:29px}.line{gap:6px}.line b{font-size:14px}.flex{gap:7px}button,.btn,select{padding:10px 11px}.warn .sec{margin-top:4px}}
+@media(prefers-reduced-motion:no-preference){.card{animation:appear .22s ease-out}@keyframes appear{from{opacity:.62;transform:translateY(3px)}}}
+.number{overflow-wrap:anywhere}.grid>*{min-width:0}.line b{max-width:57%;white-space:normal;overflow-wrap:anywhere;text-align:right}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><svg width="35" height="35" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="12" fill="#1b3459"/><path d="M8 27 18 11Q20 8 22 11L32 27H26L20 17 14 27Z" fill="#f4faff"/><circle cx="20" cy="26" r="3.5" fill="#7edcce"/></svg>Alfie Finance</div>
+<nav aria-label="Sections"><button>Home</button><button>Review</button><button>Holdings</button></nav><span class="pill">Private staging</span></header>
+<div role="status" id="notice" class="error"></div>
+<div id="view"></div>
+<footer>Local preview · No bank login, investment orders or live changes</footer>
+</main>
+<script>
+'use strict';
+const view=document.getElementById('view'),notice=document.getElementById('notice');
+const auth=location.protocol==='http:'&&location.hostname==='127.0.0.1'?location.hash.slice(1):'';
+if(auth)history.replaceState(null,'','/');
+const skipped=new Set();
+let data=null,tab='Home',period='',ccy='SGD',busy=false;
+const el=(tag,cls='',text='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;return n};
+function add(parent,tag,cls='',text=''){const node=el(tag,cls,text);parent.append(node);return node}
+function btn(p,name,fn,cls='sec'){const b=add(p,'button',cls,name);b.onclick=()=>safe(fn);return b}
+const amount=n=>n==null?'Pending':new Intl.NumberFormat('en-SG',{style:'currency',currency:ccy,minimumFractionDigits:2,maximumFractionDigits:2}).format(n/100);
+const money=(a,v)=>a+' '+v;
+const sum=(rows,fn)=>rows.reduce((n,x)=>n+fn(x),0);
+function line(p,name,value,note){let r=add(p,'div','line'),box=add(r,'span');add(box,'strong','',name);if(note)add(box,'p','',note);add(r,'b','',value);return r}
+function card(p,title,cls=''){let c=add(p,'section','card '+cls);if(title)add(c,'h2','',title);return c}
+function group(p,title){let c=add(p,'details','section');add(c,'summary','',title);return c}
+function pick(p,values,selected,label,change){
+ const s=add(p,'select');s.setAttribute('aria-label',label);
+ for(let v of values){const o=add(s,'option','',v);o.selected=v===selected}
+ s.onchange=()=>change(s.value);return s
+}
+async function safe(fn){if(busy)return;busy=true;notice.textContent='';try{await fn()}catch(e){notice.textContent='Unable to verify this operation. Check the source or restart the local app to reconnect.'}finally{busy=false}}
+async function api(action,body={},raw=false){
+ if(!auth)throw Error();
+ const r=await fetch('/'+action,{method:'POST',headers:{Authorization:'Bearer '+auth,'Content-Type':'application/json'},body:raw?body:JSON.stringify(body),redirect:'error',cache:'no-store'});
+ if(!r.ok)throw Error();return r.json()
+}
+function upload(p,label,accept,fn,multiple=false){
+ const wrap=add(p,'label','btn primary',label),input=add(wrap,'input','file');
+ input.type='file';input.accept=accept;input.multiple=multiple;
+ input.onchange=()=>safe(async()=>{if(input.files.length)await fn([...input.files]);input.value=''})
+}
+async function importFiles(files){
+ if(sum(files,f=>f.size)>17000000)throw Error();
+ const payload=[];
+ for(const f of files){
+ const bytes=new Uint8Array(await f.arrayBuffer());let str='';
+ for(let i=0;i<bytes.length;i+=24000)str+=String.fromCharCode(...bytes.subarray(i,i+24000));
+ payload.push(btoa(str))}
+ const res=await api('statements',payload);
+ data=await api('state');period='';render();
+ notice.textContent=(res.postings||0)+' new postings · '+(res.duplicate||0)+' repeated sections · '+res.exceptions.length+' files held. '+[...new Set(res.exceptions.map(x=>x.reason))].join(' · ')
+}
+function openViewer(parent){upload(parent,'Choose private view file','.afstage',async files=>{
+ if(files[0].size>16000000)throw Error();const d=JSON.parse(await files[0].text());
+ if(d.version!==1||!Array.isArray(d.rows)||!d.portfolio)throw Error();
+ data=d;period='';render()})}
+function controls(p){
+ if(!auth){openViewer(p);return}
+ upload(p,'Add statements','.pdf',importFiles,true);
+ upload(p,'Add evidence','.json',async files=>{if(files[0].size>24000000)throw Error();await api('evidence',await files[0].arrayBuffer(),true);data=await api('state');render()})
+}
+function go(name){tab=name;render();window.scrollTo(0,0)}
+for(const b of document.querySelectorAll('nav button'))b.onclick=()=>go(b.textContent)
+function render(){
+ view.replaceChildren();
+ for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.textContent===tab);
+ if(!data){
+ const e=add(view,'section','empty');add(e,'span','eyebrow',location.protocol==='http:'?'Restart the local app to reconnect':'Read-only viewer');add(e,'h1','','Your private finance view');
+ add(e,'p','','Open a local .afstage file from the staging tool to explore spending, review exceptions and check dated holdings. The file stays in your browser.');
+ openViewer(e);add(e,'small','','For imports and corrections, launch the private local app.');return}
+ const tools=add(view,'div','tools');add(tools,'h1','',tab==='Home'?'Your month':tab);
+ if(tab==='Holdings'){holdings();return}
+ const months=[...new Set(data.rows.map(x=>x.period))].sort().reverse();
+ if(!months.includes(period))period=months[0]||'';
+ const scope=data.rows.filter(x=>x.period===period),currencies=[...new Set(scope.map(x=>x.currency))].sort()
+ if(!currencies.includes(ccy))ccy=currencies.includes('SGD')?'SGD':currencies[0]||'SGD';
+ const opts=add(tools,'div','flex')
+ if(months.length)pick(opts,months,period,'Statement month',v=>{period=v;render()})
+ if(currencies.length>1)pick(opts,currencies,ccy,'Currency',v=>{ccy=v;render()})
+ controls(opts)
+ const rows=scope.filter(x=>x.currency===ccy)
+ const warnings=rows.filter(x=>x.flags.length),pending=rows.filter(x=>x.spend===null||x.category==='Unknown'||x.items.some(a=>a.category==='Unknown'));
+ if(!auth)add(view,'p','note','Read-only file · Open the local app to make changes.')
+ if(tab==='Review'){review(rows,warnings,pending);return}
+ if(!rows.length){const c=card(view,'Ready for your first statement');add(c,'p','','Add a UOB or DBS statement to reconcile posted activity.');return}
+ if(warnings.length){
+ const w=card(view,'','warn'),r=add(w,'div','row'),t=add(r,'div');
+ add(t,'span','eyebrow','Check first');add(t,'h2','',warnings.length+' postings to check');
+ add(t,'p','',warnings[0].label+' · '+warnings[0].flags.join(' · '));
+ btn(r,'Review now',()=>go('Review'))}
+ const grid=add(view,'div','grid'),total=card(grid,'','hero');
+ const parts=r=>r.spend>0?(r.items.length?r.items:[{category:r.category,amount:r.spend}]).filter(a=>a.category!=='Unknown'):[]
+ const confirmed=group=>sum(group,r=>sum(parts(r),a=>a.amount))
+ const spend=rows.filter(r=>parts(r).length)
+ add(total,'span','eyebrow','Classified personal costs · '+ccy);
+ add(total,'div','number',amount(confirmed(spend)));
+ add(total,'p','','Provisional · '+pending.length+' unresolved. Linked refunds adjust the original purchase.');
+ const cards=(data.cards||[]).filter(s=>s.end.startsWith(period)&&s.currency===ccy)
+ if(cards.length){
+ line(total,'Card balance at close',amount(-sum(cards,s=>s.closing)),'Signed amount owed · includes prior balance')
+ line(total,'Balance brought forward',amount(-sum(cards,s=>s.opening)))
+ line(total,'Card credits and payments',amount(sum(rows.filter(r=>r.kind==='card'&&r.amount>0),r=>r.amount)))
+ }
+ line(total,'Debits on card statements',amount(sum(rows.filter(r=>r.kind==='card'&&r.amount<0),r=>-r.amount)))
+ line(total,'Gross fees and interest',amount(sum(rows,r=>r.feeCharge||0)))
+ line(total,'Posted fee credits',amount(sum(rows.filter(r=>r.category==='Fee credit'),r=>r.amount)))
+ line(total,'Reimbursements still owed',amount(rows.some(r=>r.outstanding===null)?null:sum(rows,r=>r.outstanding)))
+ const prev=new Date(period+'-01T00:00:00Z');prev.setUTCMonth(prev.getUTCMonth()-1)
+ const previous=data.rows.filter(r=>r.period===prev.toISOString().slice(0,7)&&r.currency===ccy)
+ if(previous.length)line(total,'Prior month · classified only',amount(confirmed(previous)),'Coverage and categories can differ')
+ const split=card(grid,'Where it went'),totals=new Map();
+ for(let r of spend)for(let a of parts(r))totals.set(a.category,(totals.get(a.category)||0)+a.amount)
+ if(!totals.size)add(split,'p','','No confirmed breakdown available for this period.')
+ for(const [label,n] of [...totals].sort((a,b)=>b[1]-a[1]).slice(0,6)){
+ line(split,label,amount(n));add(add(split,'div','bar'),'i').style.width=(100*n/confirmed(spend))+'%'}
+ const health=group(view,'Statement coverage · '+data.coverage.length+' checks across all months');
+ add(health,'p','',data.statements+' active statement sections. Missing coverage can change totals. Alerts are provisional.')
+ for(const f of data.coverage)line(health,f.bank+' · '+f.end,f.reason);
+ const merchants=new Map()
+ for(let r of spend)merchants.set(r.label,(merchants.get(r.label)||0)+confirmed([r]))
+ if(merchants.size){
+ const top=group(view,'Top descriptions · classified costs')
+ for(const [label,n] of [...merchants].sort((a,b)=>b[1]-a[1]).slice(0,10))line(top,label,amount(n))
+ }
+ const ledger=group(view,'Posted entries · '+rows.length);ledger.open=true;list(ledger,rows,false);
+}
+function list(p,rows,edit){
+ const input=add(p,'input');input.type='search';input.placeholder='Search merchant, category or bank';input.setAttribute('aria-label',input.placeholder)
+ const body=add(p,'div')
+ function draw(limit=24){
+ body.replaceChildren()
+ const filtered=rows.filter(r=>(r.label+' '+r.category+' '+r.bank).toLowerCase().includes(input.value.toLowerCase()))
+ for(const r of filtered.slice(0,limit)){
+ const block=add(body,'div','item')
+ line(block,r.label,amount(r.amount),r.date+' · '+r.bank+' · '+r.category);
+ if(r.foreign)add(block,'p','','Original · '+r.foreign.join(' '))
+ if(r.purchase&&r.purchase!==r.date)add(block,'p','','Purchased '+r.purchase)
+ add(block,'p','',r.reason+(r.evidence.length?' · '+r.evidence.join(', '):''));
+ if(r.flags.length)add(block,'p','',r.flags.join(' · '))
+ if(r.items.length)for(let a of r.items)line(block,a.category,amount(a.amount))
+ if(edit&&auth){
+ const a=add(block,'div','actions')
+ const save=async(action,extra={})=>{data=await api('decision',{action,rid:r.id,revision:r.revision,...extra});render()}
+ if(r.security){btn(a,'Expected',()=>save('expected'));btn(a,'Keep flagged',()=>save('flag'))}
+ if(r.category==='Unresolved transfer'&&r.amount<0){
+ btn(a,'My purchase',()=>save('purchase'));btn(a,'Funding only',()=>save('funding'))
+ }else if(r.amount<0&&!['Card payment','Own transfer','Broker transfer','Funding','Investment','Savings','Transfer','Income'].includes(r.category)){
+ const select=pick(a,data.categories,data.categories.includes(r.category)?r.category:'Unknown','Category',()=>{});
+ let remember=null
+ if(r.canRemember){const label=add(a,'label','','Remember');remember=add(label,'input');remember.type='checkbox'}
+ btn(a,'Apply',()=>save('categorise',{category:select.value,remember:Boolean(remember?.checked)}),'primary');
+ }
+ btn(a,'Skip',()=>{skipped.add(r.id);render()})
+ if(r.revision)btn(a,'Undo / redo last',()=>save('undo'))
+ }}
+ if(!filtered.length)add(body,'p','note','No matching entries.')
+ if(filtered.length>limit)btn(body,'Show more',()=>draw(limit+24))
+ }
+ input.oninput=()=>draw();draw()
+}
+function review(rows,warnings,pending){
+ const q=card(view,'Check the evidence')
+ add(q,'p','','Flags are signals for review. Confirm the charge separately from its category. Nothing here contacts a bank.')
+ const unresolved=[...new Set([...warnings,...pending])]
+ list(q,unresolved.filter(r=>!skipped.has(r.id)),true)
+ if(skipped.size)btn(q,'Show skipped',()=>{skipped.clear();render()})
+ const all=group(view,'All entries and corrections');list(all,rows,true)
+ const ev=group(view,'Unmatched evidence · all months · '+data.unmatched.length)
+ for(let x of data.unmatched)line(ev,x.date+' · '+x.type+(x.merchant?' · '+x.merchant:''),x.total===null?'Amount pending':money(x.currency,(x.total/100).toFixed(2)),x.share!=null?'Share owed · '+(x.share/100).toFixed(2):'Provisional')
+}
+function holdings(){
+ const p=data.portfolio
+ const a=card(view,'Allocation vs Main');add(a,'p','',p.reason)
+ for(const r of p.allocation)line(a,r.instrument,r.held+'% vs '+r.target+'%')
+ if(!p.brokers.length){add(a,'p','note','No verified broker snapshot is loaded. Add a validated v10 packet or broker snapshot with the local tool.');return}
+ const grid=add(view,'div','grid')
+ for(const b of p.brokers){
+ const c=card(grid,'');add(c,'span','eyebrow',b.broker+' · '+b.date);add(c,'div','number',money(b.currency,b.nav));add(c,'p','',b.status)
+ line(c,'Cash',money(b.currency,b.cash))
+ for(let r of b.positions)line(c,r.instrument,money(r.currency||b.currency,r.value),r.units+' units'+(r.cost?' · Basis '+r.cost:''))
+ add(c,'p','note',b.flows===null?'Flow coverage unavailable':b.flows.length+' documented movements')
+ }
+ if(auth)btn(view,'Save private research file',async()=>{
+ const x=await api('research');notice.textContent='Saved in your private app folder · '+x.filename})
+ add(view,'p','note','Dated values only. Missing FX, stale dates or incomplete mappings block comparisons. No trading or strategy updates.')
+}
+render()
+if(auth)safe(async()=>{data=await api('state');render()})
+</script></body></html>

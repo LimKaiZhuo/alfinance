@@ -262,9 +262,9 @@ def overview(db):
         if allocations and any(a['category']=='Unknown' for a in allocations):
             flags.append('Unclassified items');exceptions.append('Unclassified items')
         results.append(dict(id=rid,security=len(flags)>len(exceptions),feeCharge=-r['amount'] if r['amount']<0 and tags&{'interest','late','fee'} else 0,date=r['date'],period=r['period'],bank=r['bank'],currency=r['currency'],
-                       kind=r['kind'],amount=r['amount'],label=r['description'],category=cat,reason=reason,flags=flags,
+                       kind=r['kind'],purchase=r.get('purchase'),foreign=r.get('foreign'),amount=r['amount'],label=r['description'],category=cat,reason=reason,flags=flags,
                        revision=rev,canRemember=bool(safe_rule(r)) and not allocations,items=allocations,spend=out,
                        outstanding=advance,evidence=[p['type'] for p in proof]))
-    unmatched=[{'type':x['type'],'date':x['date'],'currency':x['currency'],'total':x.get('total'),'share':x.get('share') if x.get('paidBy')=='other' else None}
+    unmatched=[{'merchant':x.get('merchant'),'type':x['type'],'date':x['date'],'currency':x['currency'],'total':x.get('total'),'share':x.get('share') if x.get('paidBy')=='other' else None}
                for x in docs.values() if x['id'] not in seen]
     return dict(rows=results[::-1],unmatched=unmatched,coverage=checks(db))

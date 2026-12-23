@@ -138,7 +138,7 @@ def checks(db):
         seen[s['account']].update(sig)
     return issues
 
-def ingest(db,key,statements):
+def ingest(db,key,statements,after=None):
     counts=Counter()
     with write(db):
         check_key(db,key)
@@ -176,11 +176,12 @@ def ingest(db,key,statements):
         for a,b in covered:
             ref=dict(id=a['id'],digest=a['digest'],successor=b['id'],coveredRows=len(a['rows']))
             if put(db,'superseded',ref):counts['covered']+=len(a['rows'])
+        if after:after(db)
         flags=checks(db)
         if flags:counts['coverageWarnings']=len(flags)
     return dict(counts)
 
-def batch(db,key,files):
+def batch(db,key,files,after=None):
     statements=[];exceptions=[]
     for name,raw in files:
         try:
@@ -188,6 +189,6 @@ def batch(db,key,files):
             statements+=parse(content,key)
         except (Check,UnicodeError) as e:
             exceptions.append({'id':token(key,hashlib.sha256(raw).hexdigest()),'reason':str(e) if isinstance(e,Check) else 'encoding'})
-    result=ingest(db,key,statements)
+    result=ingest(db,key,statements,after)
     result['exceptions']=exceptions
     return result
