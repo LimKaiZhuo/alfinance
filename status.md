@@ -28,3 +28,7 @@ Follow [the transfer contract](docs/transfer.md) only after private access tests
 ## Rollback and recovery
 
 Suspend access on an authorization incident. A runtime setting change requires redeployment. Revert application code to the prior verified private version only after checking schema compatibility. Do not roll back applied migrations by deleting tables. Snapshot rollback retires an import without deleting history. Recovery requires the owner-held key, an authenticated backup, matching schema and projection version, and isolated verification before promotion. The local encrypted rehearsal does not prove restoration from a hosted backup. A read-only legacy cutover remains a separate owner decision.
+
+## Offline adapter verification
+
+The [synthetic SQLite adapter](docs/kz-adapter.md) passed ten Python test groups and the existing 35 Node tests. Two independent reviews identified same-amount lineage substitution, loose approval and key checks, alias reassignment and insufficient release binding. Regression tests now cover these cases, exact-cent rejection, period and publication coverage, committed WAL inclusion, uncommitted exclusion, precision, the packet limit and protected output. Only isolated fictional projections were used. Production schema mapping and source access remain unverified. This offline addition does not change the deployed Worker or enable personal imports.
