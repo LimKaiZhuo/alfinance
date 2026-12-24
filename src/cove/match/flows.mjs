@@ -1,7 +1,10 @@
 import { group, key, has, days, sum } from './input.mjs'
+import { historicalRole } from './history.mjs'
 
 export const movement = r => has(r, 'payment', 'cardPayment', 'wallet', 'transfer', 'paynow', 'instalment', 'funding')
-export const fee = r => has(r, 'fee', 'late', 'interest')
+export const fee = r => r.legacy
+  ? r.legacy.state === 'accepted' && r.amountMinor < 0 && ['fee','interest'].includes(r.legacy.flow)
+  : has(r, 'fee', 'late', 'interest')
 export const complete = r => r.date && r.currency && r.amountMinor !== null
 
 export function flag(row, code) {
@@ -79,7 +82,7 @@ function pair(rows, latest) {
 }
 
 export function refunds(rows) {
-  const debits = group(rows.filter(r => r.role === 'purchase' && r.spendMinor !== null && r.reference && r.accountId),
+  const debits = group(rows.filter(r => !r.legacy && r.role === 'purchase' && r.spendMinor !== null && r.reference && r.accountId),
     r => key(r.currency, r.reference, r.accountId))
   const candidates = []
   for (const r of rows) {
@@ -119,6 +122,24 @@ export function flows(rows, latest) {
       flag(r, 'missing-posting-facts')
       continue
     }
+    if (r.legacy) {
+      const role = historicalRole(r, latest.get(r.id)?.purpose)
+      if (role === 'purchase') {
+        r.role = role
+        r.spendMinor = -r.amountMinor
+      } else if (['own-transfer','card-payment','cash-withdrawal','funding','historical-noncost'].includes(role)) {
+        assign(r, role)
+      } else {
+        r.reasons.push(role)
+        if (role !== 'historical-purpose-held') flag(r, role)
+      }
+      continue
+    }
+    if (r.kind === 'historical' && latest.get(r.id)?.category &&
+        ['Income','Transfer','Savings','Investment'].includes(r.originalCategory)) {
+      flag(r,'owner-history-conflict')
+      continue
+    }
     if(r.kind==='historical'&&(!r.category||/^(C\d{3}|Unknown|Unclassified)$/.test(r.category))){
       r.reasons.push('historical-purpose-held')
       continue
@@ -126,7 +147,9 @@ export function flows(rows, latest) {
     r.role = r.amountMinor > 0 ? 'credit' : 'purchase'
     r.spendMinor = Math.max(0, -r.amountMinor)
   }
-  const usable = rows.filter(complete)
+  // A restored posting already has an authoritative flow. It must not
+  // consume a statement leg through heuristic movement matching.
+  const usable = rows.filter(r => !r.legacy && complete(r))
   pair(usable, latest)
   for (const r of usable) {
     if (r.role !== 'purchase' || r.flags.length || r.reasons.includes('wallet-purchase')) continue
