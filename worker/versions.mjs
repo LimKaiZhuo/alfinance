@@ -1,7 +1,7 @@
 // Private, immutable revisions. The caller supplies only authenticated context and
 // server-validated domain records. A single INSERT commits all or none of a batch.
 const sources=new Set(['broker','lineage','evidence'])
-const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+export const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
  new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('')
 export function revisionOf(documents,decisions,versions){
  const inputs=versions.filter(v=>sources.has(v.kind)).length
@@ -34,12 +34,12 @@ export function versionStore(db,owner,snapshot){
   const latest=new Map(existing.map(x=>[x.kind+'/'+x.artifact,x.version]))
   const additions=[],accepted=[],input=revision.split(':').slice(0,3).join(':')
   const created=new Date().toISOString()
-  for(const {kind,artifact,expected,requestId,body} of records){
+  for(const {kind,artifact,expected,requestId,body,commandHash} of records){
    if(!['default','report','experiment','lineage','broker','evidence'].includes(kind)||
     typeof artifact!=='string'||!/^[A-Za-z0-9][A-Za-z0-9:._-]{0,159}$/.test(artifact)||
     typeof requestId!=='string'||!/^[A-Za-z0-9:_-]{8,128}$/.test(requestId)||
     !Number.isSafeInteger(expected)||expected<0||!body||body.constructor!==Object)throw Error('Invalid record')
-   const hash=await digest(JSON.stringify([kind,artifact,expected,body]))
+   const hash=commandHash??await digest(JSON.stringify([kind,artifact,expected,body]))
    const prior=requests.get(requestId)
    if(prior){
     if(prior.payload_hash!==hash)return null

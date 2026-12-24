@@ -22,7 +22,7 @@ window.model = {revision:3, ledger:{rows,categories:['Dining','Other']},reconcil
 window.actions=[]
 window.shell=mountShell(document.getElementById('app'),{state:model,
   dispatch:action=>actions.push(action),subscribe:fn=>{window.notify=fn;return ()=>window.off=true},
-  mountReports:node=>{node.textContent='Reports mounted';return ()=>window.unmounted=true},
+  mountReports:(node,ui)=>{window.reportOptions=ui.options;node.textContent='Reports mounted';return ()=>window.unmounted=true},
   mountLab:node=>node.textContent='Lab mounted'})
 """
 def route(request):
@@ -83,19 +83,11 @@ def journey(page, width):
     page.get_by_text('Test broker').click()
     expect(dialog).to_contain_text('SGD 42.90')
     press('Close')
-    for period in ['1M','3M','6M','1Y','5Y','YTD','1W']:
-        press(period)
-        fit()
-    plot = page.get_by_role('slider')
-    plot.focus()
-    page.keyboard.press('Home')
-    expect(plot).to_have_attribute('aria-valuenow','1')
-    page.keyboard.press('ArrowRight')
-    expect(plot).to_have_attribute('aria-valuenow','2')
-    plot.tap(position=dict(x=2,y=60))
-    expect(plot).to_have_attribute('aria-valuenow','1')
-    press('Value')
-    expect(page.locator('.cv-amount')).to_contain_text('16.00')
+    expect(page.get_by_role('slider')).to_have_count(0)
+    expect(page.get_by_text('Broker B',exact=True)).to_be_visible()
+    press('Investment reports')
+    assert page.evaluate('window.reportOptions') == {'domain':'investments'}
+    expect(page.locator('.cv-main')).to_have_text('Reports mounted')
     nav('Reports')
     expect(page.locator('.cv-main')).to_have_text('Reports mounted')
     nav('Lab')

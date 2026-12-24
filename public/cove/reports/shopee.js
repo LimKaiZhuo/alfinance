@@ -44,7 +44,7 @@ export function shopee(source, ledger, report, dates) {
       const grossMinor = -row.amountMinor
       const items = fact.items
       const verifiedItems = Array.isArray(items) && items.length > 0 && items.length <= 150 &&
-        items.every(i => i && label(i.category, 64) && refs(i.sourceRefs) &&
+        items.every(i => i && label(i.category, 80) && refs(i.sourceRefs) &&
           Number.isSafeInteger(i.amountMinor) && i.amountMinor > 0) &&
         items.reduce((sum, i) => add(sum, i.amountMinor), 0) === grossMinor
       charges.set(row.id, { row, fact, grossMinor, orderId, refunds: [], refundMinor: 0,

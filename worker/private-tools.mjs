@@ -5,9 +5,14 @@ const string=(maxLength=128)=>({type:'string',minLength:1,maxLength})
 const guard={revision:string(64),snapshot:string(64),requestId:string(),id:string(128),expected:{type:'integer',minimum:0}}
 const tools=[
  ['finance_status','Read verified coverage, source revision and gaps. No raw statements or account numbers.',object({})],
- ['finance_report','Save a dated analysis using the current owner ledger. Include full ISO dates. The server calculates totals and labels incomplete periods.',object({...guard,title:string(90),template:{enum:['month','quarter','categories','trend','anomalies','performance','allocation']},start:string(10),end:string(10)})],
- ['finance_experiment','Save a hypothetical comparison with explicit assumptions, benchmark and costs. Never trades.',object({...guard,experiment:{type:'object'}})],
- ['finance_evidence','Submit structured evidence for reconciliation. No owner decisions, files, images or executable content.',object({...guard,evidence:{type:'array',minItems:1,maxItems:100,items:{type:'object'}}})]
+ ['finance_review','Private, read-only evidence lookup. Up to 93 days and 40 rows per page. Use posted for purchase dates, exceptions or unclassified for posting dates. IDs identify records, never use amount and date alone to assign an identity.',
+  object({snapshot:guard.snapshot,revision:guard.revision,start:string(10),end:string(10),mode:{enum:['posted','exceptions','unclassified']},offset:guard.expected})],
+ ['finance_report','Save a dated owner analysis. Use ISO dates and expected prior version. For trip supply verified card selection of {id,category} with provisional merchant labels and optional note. No supplied totals.',object({...guard,title:string(90),template:{enum:['month','quarter','categories','trend','performance','value','shopee','signals','trip']},start:string(10),end:string(10),
+   range:{enum:['1W','1M','3M','6M','YTD','1Y','5Y']},
+   note:string(140),selection:{type:'array',minItems:1,maxItems:300,items:object({id:string(),category:string(64)})}},
+   [...Object.keys(guard),'title','template','start','end'])],
+ ['finance_experiment','Save either {months,monthlyMinor,annualBps,currency} or {kind:"study",currency:"SGD",title,assumptions,costs,benchmark,sourceRef,points}. Studies require 2–600 increasing dated {date,capitalMinor,valueMinor,benchmarkMinor} net-of-cost simulated results with equal initial capital and identical external flows. Never trades.',object({...guard,experiment:{type:'object'}})],
+ ['finance_evidence','Submit verified facts only, up to 100 per request. Each needs id, sourceRef, type, channel, date, currency, totalMinor and confidence (supported or uncertain). Optional merchant, category, orderId, transactionId, sourceFactId, items. Link IDs only with independent identity proof. No decisions, images or scripts.',object({...guard,evidence:{type:'array',minItems:1,maxItems:100,items:{type:'object'}}})]
 ].map(([name,description,inputSchema])=>({name,description,inputSchema}))
 export async function readBody(req,max=262144){
  if(!req.body||Number(req.headers.get('content-length'))>max)throw Error()

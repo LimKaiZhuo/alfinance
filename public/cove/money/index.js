@@ -1,3 +1,4 @@
+import {overview} from './overview.js'
 import {el, button, panel, pickerFocus, row, money, note, select, segments, svg, currencyCode, list} from '../shell/view.js'
 import {flowLayout, moneyData} from './model.js'
 
@@ -9,9 +10,14 @@ const readable = code => String(code).replaceAll('-', ' ')
 function detail(entry, ui, data) {
   const {categories, entries} = data
   const {row:r, id, evidence, issues, flags} = entry
-  const box = el('div', 'cv-detail', row(entry.bank, amount(entry), r.date),
-    row('Category', r.category ?? 'Unknown', r.reason))
+  const basis = list(r.reasons).findLast(x=>['manual','owner-category','recovered','approved-mapping',
+    'evidence-category','imported-category','balanced-items','fee-signal','premium-signal','posting-role'].includes(x))
   const reason = list(r.reasons).map(readable).join(' · ') || r.reason
+  const type={deposit:'Deposit / debit',card:'Credit card',historical:'KZ history'}[r.kind]
+  const box = el('div','cv-detail',row([entry.bank,type].filter(Boolean).join(' · '),amount(entry),r.date),
+    row('Category',r.category??'Unknown',basis?readable(basis):r.category?null:reason))
+  const cycle=ui.state.coverage?.cycles?.find(x=>x.id===r.sourceRefs?.[0]?.sourceId)
+  if(cycle)box.append(row('Statement through',cycle.end))
   for (const [label,key] of [['Personal spend','spend'],['Outstanding','outstanding'],['Refunded','refunded']]) {
     const value = Object.hasOwn(r,key+'Minor') ? r[key+'Minor'] : r[key]
     if (value !== undefined && (value !== 0 || key === 'spend'))
@@ -22,8 +28,8 @@ function detail(entry, ui, data) {
   for (const issue of issues) if (issue.nextStep) box.append(note(issue.nextStep))
   box.append(row('Evidence', evidence.join(' · ') || entry.target, r.confidence))
   for (const proof of list(r.evidence)) {
-    if (proof.role) box.append(row(proof.type,proof.role,
-      [proof.basis,textRef(proof.sourceRef),proof.revision == null ? null : 'Revision '+proof.revision].filter(Boolean).join(' · ')))
+    if (proof.role) box.append(row(proof.provenance?.channel??proof.type,proof.role,
+      [proof.basis,proof.revision == null ? null : 'Revision '+proof.revision].filter(Boolean).join(' · ')))
   }
   for (const key of list(r.relatedIds)) {
     const other = entries.find(e=>e.id === key)
@@ -32,8 +38,11 @@ function detail(entry, ui, data) {
   }
   const refs = [r.sourceRef, ...list(r.sourceRefs), ...list(r.evidence).filter(e => typeof e === 'object')]
     .map(textRef).filter(Boolean)
-  if (refs.length) box.append(row('Sources', [...new Set(refs)].join(' · ')))
-  if (id) box.append(note('Entry ' + id + (r.revision != null ? ' · Revision ' + r.revision : '')))
+  const provenance=el('details','cv-original',el('summary','','Source references'))
+  if(refs.length)provenance.append(row('Sources',[...new Set(refs)].join(' · ')))
+  for(const proof of list(r.evidence))if(proof.sourceRef)provenance.append(row(proof.type,textRef(proof.sourceRef)))
+  if(id)provenance.append(note('Entry '+id+(r.revision!=null?' · Revision '+r.revision:'')))
+  if(provenance.childElementCount>1)box.append(provenance)
   if (ui.send && id && r.revision != null) {
     const actions = el('div', 'cv-actions')
     const act = (label,action,extra = () => ({})) => actions.append(button(label,
@@ -51,6 +60,12 @@ function detail(entry, ui, data) {
       const picker = select('Category',options,'',value => {save.disabled = !value || value === r.category})
       save.disabled = true
       actions.append(picker,save)
+      if(r.kind==='card'&&r.description&&!r.signals?.length&&!/MARKET|MART|PAYPAL|SHOPEE|AMAZON|GRAB|PAYNOW|APPLE|GOOGLE|CARD POSTING/i.test(r.description)&&r.description.length>=5){
+       const remember=button('Apply to this merchant',()=>{if(picker.value)ui.send({action:'categorise',rid:id,revision:r.revision,category:picker.value,remember:true},actions)})
+       remember.disabled=true
+       picker.addEventListener('change',()=>remember.disabled=!picker.value||picker.value==='Unknown')
+       actions.append(remember)
+      }
     }
     if (r.revision > 0) act('Undo last change','undo')
     box.append(actions)
@@ -113,7 +128,12 @@ function diagram(flow, inspect) {
 export function mountMoney(root, ui) {
   const data = moneyData(ui.state)
   const currencies = [...new Set(data.entries.map(x => x.currency).filter(currencyCode))]
+  if(ui.state.coverage?.audit){
+    const current=ui.state.asOf.slice(0,7)
+    data.periods=[...new Set([current,...data.periods,...ui.state.coverage.cycles.map(c=>c.end.slice(0,7))])].sort().reverse()
+  }
   let period = data.periods[0] ?? '', currency = '', direction = '', filter = 'review'
+  let expanded=!!ui.options.extras
   const detailFor = entry => detail(entry,ui,data)
   function render(focus) {
     const month = data.entries.filter(x => x.period === period)
@@ -127,6 +147,13 @@ export function mountMoney(root, ui) {
     const filters = el('div','cv-actions')
     if (data.periods.length) filters.append(select('Statement month',data.periods.map(p => [p,p]),period,
       p => {period=p;render('Statement month')}))
+    if(ui.state.coverage?.audit&&!expanded){
+      overview(root,ui,data,month,period,filters,(label,entries)=>ui.sheet(label,entriesList(entries,detailFor)),
+       detailFor,()=>{expanded=true;render()})
+      if(focus)pickerFocus(root,focus)
+      return
+    }
+    if(ui.state.coverage?.audit)toolbar.replaceChildren(button('‹ Money',()=>{expanded=false;render()}),filters)
     if (choices.length > 1) filters.append(select('Currency',choices.map(c => [c,c]),currency,
       c => {currency=c;render('Currency')}))
     toolbar.append(filters)
@@ -178,6 +205,7 @@ export function mountMoney(root, ui) {
   }
   render()
   if (ui.options.reviewAll) ui.sheet('Statement exceptions',entriesList(
-    data.entries.filter(e => e.needsReview || data.missing.includes(e)),detailFor))
+    data.entries.filter(e => e.needsReview || data.missing.includes(e)).sort((a,b)=>
+     (a.issues[0]?.priority??4)-(b.issues[0]?.priority??4)||Math.abs(b.amount)-Math.abs(a.amount)),detailFor))
 
 }

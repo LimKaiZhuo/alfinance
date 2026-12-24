@@ -52,9 +52,9 @@ function validateBatch(data){
  }
  return data
 }
-export function brokerView({packet,versions,now}){
+export function brokerView({packet,versions,now},end){
  const ownerId='current',accounts=brokers.map(id=>({id,broker:id}))
- const asOf=singaporeDay(now),observations=[],fx=[],flows=[],flowCoverage=[]
+ const today=singaporeDay(now),asOf=end??today,observations=[],fx=[],flows=[],flowCoverage=[]
  const proof=(id,accountId)=>({id,ownerId,accountId,sourceRef:'snapshot:'+id,revision:1})
  function add(b,positions,kind,cash,rates){
   const accountId=b.broker,id=accountId+'-'+b.date
@@ -80,7 +80,7 @@ export function brokerView({packet,versions,now}){
   const data=validateBatch(v.body)
   for(const [name,list] of Object.entries({observations,fx,flows,flowCoverage})){
    for(const x of data[name]??[]){
-    requireField((x.date??x.end)<=asOf)
+    requireField((x.date??x.end)<=today)
     list.push({...x,ownerId,revision:v.version})
    }
   }

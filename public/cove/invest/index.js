@@ -1,5 +1,4 @@
-import {el, row, panel, note, money, list, currencyCode, select, pickerFocus, button} from '../shell/view.js'
-import {trend} from './trend.js'
+import {el, row, panel, note, money, list, currencyCode, dateText, isDay, chevron, button} from '../shell/view.js'
 
 export function brokerGaps(portfolio) {
   if (Array.isArray(portfolio?.coverage)) return portfolio.coverage.filter(c=>c.reason).map(c=>({
@@ -25,67 +24,120 @@ export function observation(record,key, currency = record.currency) {
     return currency+' '+value
   return money(value,currency)
 }
+
+const readable = reason => reason?.replaceAll('-', ' ')
+const valueFormat = new Intl.NumberFormat('en-SG',{minimumFractionDigits:2,maximumFractionDigits:2})
+const decimal = value => typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value)
+function display(record,key,currency = record.currency) {
+  if (!Object.hasOwn(record,key+'Minor') && decimal(record[key]) && currencyCode(currency)) {
+    return currency+' '+valueFormat.format(record[key])
+  }
+  return observation(record,key,currency)
+}
 function holdings(broker) {
-  const body = el('div','cv-detail',note([broker.date,broker.status].filter(Boolean).join(' · ')),
-    row('Portfolio value',observation(broker,'nav')),
-    row('Cash',observation(broker,'cash')))
-  for (const p of list(broker.positions)) body.append(row(p.instrument ?? p.symbol,
-    observation(p,'value',Object.hasOwn(p,'currency') ? p.currency : broker.currency),p.units != null ? p.units+' units' : p.reason))
-  if (!broker.positions?.length) body.append(note(broker.reason ||
+  const body = el('div','cv-detail',note([dateText(broker.date),broker.status || broker.kind].filter(Boolean).join(' · ')),
+    row('Portfolio value',display(broker,'nav')),
+    row('Cash',display(broker,'cash')))
+  const source = el('details','cv-original',el('summary','','Source precision'))
+  for (const key of ['Nav','Cash']) {
+    const amount = broker['source'+key] ?? broker[key.toLowerCase()]
+    if (decimal(amount)) source.append(row(key,amount))
+  }
+  for (const p of list(broker.positions)) {
+    const currency = Object.hasOwn(p,'currency') ? p.currency : broker.currency
+    const name = p.instrument ?? p.symbol
+    const units = decimal(p.units) ? p.units.replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'') : p.units
+    const detail = [units != null ? units+' units' : null, p.date && p.date !== broker.date ? dateText(p.date) : null,
+      readable(p.reason)].filter(Boolean).join(' · ')
+    body.append(row(name,display(p,'value',currency),detail))
+    if (decimal(p.sourceValue ?? p.value)) source.append(row(name,p.sourceValue ?? p.value,
+      [currency,decimal(p.sourcePrice) ? 'Price '+p.sourcePrice : null].filter(Boolean).join(' · ')))
+  }
+  if (!broker.positions?.length) body.append(note(readable(broker.reason) ||
     (broker.positions ? 'No positions.' : 'Holdings unavailable.')))
-  if (broker.sourceRef) body.append(note('Source '+broker.sourceRef+' · Revision '+broker.revision))
+  if (source.children.length > 1) body.append(source)
+  if (broker.sourceRef) body.append(note('Source '+broker.sourceRef+
+    (broker.revision != null ? ' · Revision '+broker.revision : '')))
   return body
 }
-
+function monthGrid(portfolio,ui) {
+  const months = [2,1,0].map(offset => {
+    const d = new Date(portfolio.asOf)
+    d.setUTCDate(1)
+    d.setUTCMonth(d.getUTCMonth()-offset)
+    return d.toISOString().slice(0,10)
+  })
+  const history = el('div','cv-history',el('span'))
+  const spansYears = months[0].slice(0,4) !== months.at(-1).slice(0,4)
+  const format = spansYears ? {month:'short',year:'2-digit'} : {month:'short'}
+  for (const month of months) history.append(el('small','',dateText(month,format)))
+  let missing = 0
+  for (const {account,latest,reason} of portfolio.coverage) {
+    const {broker,id} = account
+    history.append(el('span','',broker))
+    for (const date of months) {
+      const records = list(portfolio.observations).filter(o => o.accountId === id &&
+        o.date.startsWith(date.slice(0,7)) && o.date <= portfolio.asOf)
+      const mark = records.sort((a,b) => b.date.localeCompare(a.date))[0]
+      const month = dateText(date,{month:'long',year:'numeric'})
+      const status = mark ? mark.kind === 'statement' ? 'Statement' : 'Release' : 'No record'
+      if (!mark) missing++
+      const cell = button(!mark ? 'Missing' : mark.kind === 'statement' ? '✓' : 'Release',() => {
+        const detail = mark ? holdings({...mark,broker,status:[status,
+          mark.date === latest?.observation.date ? readable(reason) : null].filter(Boolean).join(' · ')})
+          : note('No observation on file. Send Alfie the '+month+' '+broker+' statement if available.')
+        ui.sheet(broker+' · '+month,detail)
+      },!mark ? 'cv-gap' : 'cv-mark')
+      cell.setAttribute('aria-label',broker+' · '+month+' · '+status)
+      history.append(cell)
+    }
+  }
+  return {history,missing,spansYears}
+}
 export function mountInvest(root,ui) {
   const p = ui.state.portfolio ?? {}
-  const history = list(p.history ?? p.series)
-  const project = typeof ui.performance === 'function' && Array.isArray(p.valuations)
-    ? range=>ui.performance(p,{range}) : p.performance ? range=>p.performance[range] : null
-  const currencies = project ? [p.currency] : [...new Set(history.map(x => x.currency).filter(currencyCode))]
+  const coverage = list(p.coverage)
+  const date = isDay(p.asOf) ? p.asOf : null
   const observations = brokerRows(p)
-  let currency = currencies[0]
-  function render(focus) {
-    const bar = el('div','cv-between',el('h1','','Invest'))
-    if (currencies.length > 1) bar.append(select('Chart currency',currencies.map(c=>[c,c]),currency,
-      c => {currency=c;render('Chart currency')}))
-    const chart = panel('Performance',currency ? trend(history,currency,p,project) :
-      note(p.performanceReason || 'No verified performance history. Dated holdings alone cannot show gains.'))
-    if (p.asOf) chart.append(row('Value · '+p.asOf, money(p.total,p.currency),p.reason?.replaceAll('-', ' ')))
-    const brokers = panel('Broker statements')
-    brokers.dataset.focus = 'gaps'
-    for (const gap of brokerGaps(p)) {
-      const who = typeof gap === 'string' ? gap : [gap.broker,gap.period].filter(Boolean).join(' · ')
-      brokers.append(button(row(who,'Check',gap.reason),() => ui.sheet(who,
-        note(gap.nextStep || 'Check the missing statement period and supply its broker PDF through the import workflow.')),'cv-link'))
-    }
-    for (const broker of observations) brokers.append(button(row(broker.broker,
-      observation(broker,'nav'),[broker.date,broker.status ?? broker.reason].filter(Boolean).join(' · ')),
-      () => ui.sheet(broker.broker,holdings(broker)),'cv-link'))
-    if (!observations.length) brokers.append(note(p.reason || 'No dated broker statements.'))
-    const side = el('div','cv-stack',brokers)
-    const weights = list(p.allocation?.rows ?? p.allocation)
-    if (weights.length) {
-      const allocation = panel('Allocation')
-      for (const item of weights) {
-        const bps = Object.hasOwn(item,'actualBps') ? item.actualBps : item.weightBps
-        const valid = Number.isInteger(bps) && bps >= 0 && bps <= 10000
-        const name = item.asset ?? item.label ?? item.instrument ?? item.symbol
-        const detail = Number.isInteger(item.targetBps) ? 'Target '+item.targetBps/100+'% · Drift '+item.driftBps/100+' pp' : item.reason
-        allocation.append(row(name,valid ? (bps/100)+'%' : '—',detail))
-        if (valid) {
-          const meter = el('meter','')
-          meter.max = 10000
-          meter.value = bps
-          meter.setAttribute('aria-label',name)
-          allocation.append(meter)
-        }
-      }
-      side.append(allocation)
-    } else if (p.allocation?.reason) side.append(note('Allocation unavailable · '+p.allocation.reason.replaceAll('-', ' ')))
-    else if (p.reason && observations.length) side.append(note(p.reason))
-    root.replaceChildren(bar,el('div','cv-grid',chart,side))
-    if (focus) pickerFocus(root,focus)
+  const gaps = brokerGaps(p)
+  const current = date ? coverage.filter(c=> !c.reason && c.latest?.observation.date === date).length : 0
+  const complete = current && current === coverage.length
+  const title = complete ? current === 2 ? 'Both brokers current' : 'Records current'
+    : gaps.length ? gaps.length === 1 ? 'One record to check' : gaps.length+' records to check'
+    : observations.length ? 'Broker records' : 'No broker records'
+  const month = dateText(date,{month:'long',year:'numeric'})
+  const heading = el('div','cv-invest-title',el('div','cv-kicker',month ? month+'   /   Invest' : 'Invest'),el('h1','',title))
+  const statements = el('section','',el('h2','','Broker statements'))
+  const history = el('section','')
+  history.dataset.focus = 'gaps'
+  if (date && coverage.length) {
+    statements.append(note(current+' of '+coverage.length+' current on '+dateText(date)))
   }
-  render()
+  for (const broker of observations) {
+    const name = broker.broker || 'Broker'
+    const logo = el('span','cv-logo'+(name === 'Tiger' ? ' cv-tiger' : ''),name === 'IBKR' ? 'IB' : name.slice(0,1))
+    logo.setAttribute('aria-hidden','true')
+    const desc = [broker.kind === 'release' ? 'Release' : null,readable(broker.reason)].filter(Boolean).join(' · ')
+    const record = button(logo,() => ui.sheet(name,holdings(broker)),'cv-line')
+    record.append(el('span','cv-copy',el('b','',name),desc ? el('small','',desc) : null),
+      el('b','',dateText(broker.date) || 'Undated'),chevron())
+    statements.append(record)
+  }
+  if (!observations.length) statements.append(note(readable(p.reason) || 'No dated records on file.'))
+  if (date && coverage.length && Array.isArray(p.observations)) {
+    const {history:grid,missing,spansYears} = monthGrid(p,ui)
+    history.append(el('h2','',missing ? missing === 1 ? 'One history gap' : missing+' history gaps' : 'Recent history'),
+      note('Latest record per month'+(spansYears ? '' : ' · '+date.slice(0,4))),grid)
+  } else history.append(el('h2','','Coverage'),note(date ? 'As of '+dateText(date) : 'Monthly coverage unavailable.'))
+  for (const gap of gaps) {
+    const who = typeof gap === 'string' ? gap : gap.broker
+    const detail = [gap.period,gap.reason].filter(Boolean).join(' · ')
+    const item = button(el('span','cv-copy',el('b','',who),el('small','',detail)),() => ui.sheet(who,
+      note(gap.nextStep || 'Send Alfie the missing broker statement.')),'cv-line')
+    item.append(chevron())
+    history.append(item)
+  }
+  const report = button('Investment reports',() => ui.go('reports',{domain:'investments'}),'cv-glass')
+  report.append(chevron())
+  root.replaceChildren(heading,el('div','cv-invest',statements,history),report)
 }

@@ -19,7 +19,7 @@ async function check(){
  }else{text=JSON.stringify(statementPacket())}
  const p=JSON.parse(text)
  verify(inspectPacket(p)===text)
- const {db,fetch,digest,site}=localSite(text)
+ const {db,fetch,digest,site}=localSite(text,process.env.COVE_ISSUER)
  const get=async()=>{let res=await fetch('/api/finance');verify(res.ok);return res.json()}
  const before=await get()
  verify(before.digest===digest&&before.rows.length===p.rows.length)
@@ -58,20 +58,23 @@ async function check(){
   const req=route.request(),u=new URL(req.url())
   if(u.origin!==site){failures.push('network');return route.abort()}
   if(u.pathname==='/favicon.ico')return route.fulfill({status:204,body:''})
-  const res=await fetch(u.pathname,req.postData()||undefined,req.headers()['x-finance-revision'])
+  const res=await fetch(u.pathname,req.postData()||undefined,req.headers()['x-finance-revision'],req.headers()['x-cove-revision']?{'x-cove-revision':req.headers()['x-cove-revision']}:{})
   return route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:await res.text()})
  })
  page.setDefaultTimeout(7000)
  await page.goto(site)
- await page.waitForSelector('.hero')
+ await page.waitForSelector('.cv-hero')
  if(body){
   attempt='browser retry'
+  await page.getByRole('button',{name:'Import'}).click()
   await page.locator('input[type=file]').setInputFiles(join(folder,'verified-statements.afbatch'))
-  await page.waitForFunction(()=>document.querySelector('#notice').textContent.startsWith('0 new sources'))
+  await page.locator('#apply').click()
+  await page.waitForFunction(()=>document.querySelector('#intake [role=status]').textContent==='Already on file.')
+  await page.keyboard.press('Escape')
  }
  for(const w of [320,390,1280]){
   await page.setViewportSize({width:w,height:820})
-  for(const name of ['Home','Review','Holdings']){
+  for(const name of ['Home','Money','Invest','Reports','Lab']){
    attempt=name+' '+w
    await page.locator('nav').getByText(name,{exact:true}).click()
    verify(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))

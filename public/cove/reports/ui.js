@@ -17,7 +17,7 @@ export function container() {
   sheet.href = new URL('./reports.css', import.meta.url).href
   return element('section', 'cove-reports', sheet)
 }
-export const row = (...children) => element('div', 'cr-row', ...children)
+export const row = (...children) => element('div', 'cr-row', ...children.map(x => typeof x === 'string' ? element('span','',x) : x))
 export const hint = (...children) => element('small', 'cr-hint', ...children)
 export const heading = text => element('h2', '', text)
 

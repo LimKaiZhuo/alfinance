@@ -25,7 +25,7 @@ test('A coded historical transaction survives owner edits, undo and fresh reads'
  assert.equal((await read()).category,'C003')
 })
 test('One PDF can have several distinct DBS sections. Never count a second copy.',async t=>{
- const {fetch,db,digest}=localSite(JSON.stringify(statementPacket())); t.after(()=>db.close())
+ const {fetch,db,digest}=localSite(JSON.stringify(statementPacket()),id(9)); t.after(()=>db.close())
  const send=(statements,revision='0:0')=>fetch('/api/finance/import',{issuer:id(9),snapshot:digest,schema:1,statements},revision)
  const card=n=>({...cycle(n),bank:'UOB',kind:'card',start:null,replacement:false,
   rows:cycle(n).rows.map(x=>({...x,purchase:x.date}))})
@@ -60,7 +60,7 @@ test('Owner-verified history preserves codes and stable identity. No inferred ma
 })
 import {december} from '../tools/cove/ledger/manifest.mjs'
 test('Hosted path retains both source sections but counts exactly one cycle after reload',async t=>{
- const {fetch,db,digest}=localSite(JSON.stringify(statementPacket()));t.after(()=>db.close())
+ const {fetch,db,digest}=localSite(JSON.stringify(statementPacket()),id(9));t.after(()=>db.close())
  const statements=Object.values(december()).map((s,i)=>({...s,id:id(i+1),account:id(i+10),
   rows:s.rows.map((r,n)=>({...r,id:id(1000*(i+1)+n),ref:id(300+Math.floor(n/2))}))}))
  const data={schema:1,issuer:id(9),snapshot:digest,statements,excluded:0}
@@ -82,11 +82,16 @@ test('Cove reads the actual approved packet and owner-only lineage with source r
  const before=await get()
  assert.equal(find(before).category,'C004');assert.equal(find(before).spendMinor,null)
  assert.equal(before.portfolio.observations.length,2)
- const payload={action:'lineage',id:'approved',requestId:'review-one',snapshot:digest,revision:before.revision,
+ const payload={action:'lineage',id:'approved',requestId:'review-one',snapshot:digest,revision:before.transportRevision,
   body:{issuer:id(9),aliases:{},historicalDecisions:[{snapshot:digest,alias:r.alias,target:r.id,code:r.category,
    date:r.date,status:r.status,amount:r.amount,category:'Groceries',sourceRef:'approved-entry',approved:true}]}}
  assert.equal((await fetch('/api/cove/update',payload)).status,200)
- assert.equal((await fetch('/api/cove/update',payload)).status,409)
+ assert.equal((await (await fetch('/api/cove/update',payload)).json()).added,0)
+ assert.equal((await fetch('/api/cove/update',{...payload,id:'changed'})).status,409)
+ const edit={rid:r.id,revision:0,action:'categorise',category:'Shopping'}
+ for(const headers of [{},{'x-cove-revision':before.transportRevision}]){
+  assert.equal((await fetch('/api/finance/decision',edit,'0:0',headers)).status,409)
+ }
  const after=await get()
  assert.equal(find(after).category,'Groceries')
  assert.equal(find(after).spendMinor,-r.amount)
@@ -95,7 +100,7 @@ test('Cove reads the actual approved packet and owner-only lineage with source r
  assert.equal((await fetch('/api/cove',null,'0:0',{'oai-authenticated-user-id':'foreign'})).status,403)
 })
 test('Owner session evidence is counted once. Other ingestion paths cannot poison the same revision.',async t=>{
- const {db,fetch,digest,env}=localSite(JSON.stringify(statementPacket()));t.after(()=>db.close())
+ const {db,fetch,digest,env}=localSite(JSON.stringify(statementPacket()),id(9));t.after(()=>db.close())
  const worker=(await import('../dist/server/index.js')).default
  const rpc=async args=> (await (await worker.fetch(new Request('https://owner.example.invalid/mcp',{
   method:'POST',headers:{'content-type':'application/json','oai-authenticated-user-id':'simulated',
@@ -106,11 +111,38 @@ test('Owner session evidence is counted once. Other ingestion paths cannot poiso
  const input={id:'upload',snapshot:digest,revision:'0:0:0:0',expected:0,requestId:'evidence-1',
    evidence:[{...receipt,totalMinor:100,channel:'Receipt',sourceRef:'slip',category:'Dining'}]}
  assert.equal((await rpc(input)).isError,false)
- const duplicate=await fetch('/api/finance/import',{...batch,evidence:[{...receipt,total:100}]})
+ const submit=data=>fetch('/api/finance/import',data,'0:0',{'x-cove-revision':'0:0:1:1'})
+ const duplicate=await submit({...batch,evidence:[{...receipt,total:100}]})
  assert.equal(duplicate.status,400)
- assert.equal((await fetch('/api/finance/import',{...batch,statements:[cycle(1)]})).status,200)
+ assert.equal((await submit({...batch,statements:[cycle(1)]})).status,200)
  const after=await (await fetch('/api/cove')).json()
  const r=after.reconciliation.rows.find(x=>x.id===id(21))
  assert.equal(r.primaryEvidenceId,id(77));assert.equal(r.category,'Dining')
  assert.equal(r.spendMinor,100)
+})
+test('First statement cannot choose its own intake identity',async t=>{
+ const {db,digest,fetch}=localSite(JSON.stringify(statementPacket()))
+ t.after(()=>db.close())
+ const batch={schema:1,snapshot:digest,issuer:id(7),statements:[cycle(1)]}
+ assert.equal((await fetch('/api/finance/import',batch)).status,400)
+ const lineage={action:'lineage',snapshot:digest,revision:'0:0:0:0',id:'initial',requestId:'initial-owner',
+   body:{issuer:id(9),aliases:{},historicalDecisions:[]}}
+ assert.equal((await fetch('/api/cove/update',lineage)).status,200)
+ const send=data=>fetch('/api/finance/import',data,'0:0',{'x-cove-revision':'0:0:1:1'})
+ assert.equal((await send(batch)).status,400)
+ assert.equal((await send({...batch,issuer:id(9)})).status,200)
+})
+test('Stored long KZ category remains readable by the monthly report',async t=>{
+ const packet=statementPacket(),r=packet.rows[0]
+ packet.accounts[0].categories[0].category=r.category='C004'
+ const {db,fetch,digest}=localSite(JSON.stringify(packet));t.after(()=>db.close())
+ const save=category=>fetch('/api/cove/update',{action:'lineage',id:'approved',requestId:'review-one',snapshot:digest,revision:'0:0:0:0',
+  body:{issuer:id(9),aliases:{},historicalDecisions:[{snapshot:digest,alias:r.alias,target:r.id,code:r.category,
+   date:r.date,status:r.status,amount:r.amount,category,sourceRef:'approved-entry',approved:true}]}})
+ for(const label of ['x'.repeat(81),'Bad\u202eLabel',' Label'])assert.equal((await save(label)).status,400)
+ const category='x'.repeat(65)
+ assert.equal((await save(category)).status,200)
+ const {project,buildDefaults}=await import('../public/cove/reports/model.js')
+ const current=await (await fetch('/api/cove')).json()
+ assert.ok(project(current,buildDefaults(current,'2026-01-31')[0]).current.entries.some(e=>e.category===category))
 })

@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parent.parent / 'public'
-HTML = """<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+HTML = """<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
 <main></main><script type="module">
 import { mountReports } from '/cove/reports/index.js'
 import { mountLab } from '/cove/lab/index.js'
@@ -73,7 +73,7 @@ def journeys(browser):
         page.get_by_label('Report title').fill(name)
 
     button('Investments').click()
-    expect(page.locator('.cr-card')).to_have_count(2)
+    expect(page.locator('.cr-card')).to_have_count(3)
     page.get_by_text('Investment gains').click()
     expect(page.locator('.cr-total')).to_contain_text('-SGD 5.00')
     button('‹ Reports').click()
@@ -97,8 +97,8 @@ def journeys(browser):
     page.get_by_text('Spending over time').click()
     expect(page.locator('.cr-total')).to_contain_text('SGD 12.34')
     expect(page.locator('.cr-panel').first).to_contain_text('+SGD 9.13')
-    page.locator('summary').click()
-    expect(page.locator('details')).to_contain_text('<img src=x onerror=alert(1)>')
+    page.locator('.cr-category summary').click()
+    expect(page.locator('details.cr-category')).to_contain_text('<img src=x onerror=alert(1)>')
     expect(page.locator('img')).to_have_count(0)
     for width in (320, 360, 390, 768, 1120):
         check(page, width)
@@ -117,6 +117,10 @@ def journeys(browser):
         page.touchscreen.tap(rect['x'] + 1, rect['y'] + 20)
         expect(slider).to_have_attribute('aria-valuenow', '1')
         check(page, 320)
+    expect(page.locator('.cr-prior')).to_have_count(1)
+    page.locator('.cr-comparison').click()
+    expect(page.locator('.cr-prior')).to_have_count(0)
+    button('Daily').click()
     bars = page.locator('.cr-plot rect')
     spacing = float(bars.nth(1).get_attribute('x')) - float(bars.first.get_attribute('x'))
     assert float(bars.first.get_attribute('width')) <= spacing
@@ -140,7 +144,8 @@ def journeys(browser):
     expect(page.get_by_text('First')).to_be_visible()
     expect(page.get_by_text('Second')).to_be_visible()
     page.evaluate('window.stopLab=lab();stopReports();stopReports()')
-    expect(page.locator('h1')).to_have_text('Strategy Lab')
+    expect(page.locator('h1:visible')).to_have_text('Strategy Lab')
+    button('＋ New experiment').click()
     page.get_by_label('Assumed annual rate').fill('12')
     expect(page.locator('.cr-result')).to_contain_text('SGD 1,268.25')
     page.evaluate('window.defer=true')
@@ -148,12 +153,74 @@ def journeys(browser):
     page.get_by_label('Monthly amount').fill('bad')
     page.evaluate('window.finish()')
     expect(button('Save experiment')).to_be_disabled()
+    button('‹ Lab').click()
     page.locator('.cr-card').click()
+    page.get_by_role('slider').press('Home')
+    expect(page.locator('.cr-growth')).to_contain_text('Month 1 · SGD 100.00')
     expect(page.get_by_label('Monthly amount')).to_have_value('100.00')
     check(page, 320)
     assert page.evaluate('context.state.ledger.length===2 && context.state.experiments.length===1')
     page.evaluate('stopLab()')
     expect(page.locator('main')).to_be_empty()
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("""() => {
+      context.options={kind:'spending'}
+      window.loads=0
+      const old=context.state.reportSources[0]
+      context.loadSource=async(revision,end)=>{
+        loads++
+        if (revision!==1 || end!=='2024-03-31') throw Error()
+        if (loads===1) return {...old,ownerId:'wrong'}
+        return old
+      }
+      context.state.reportSources=[]
+      window.stopReports=reports()
+    }""")
+    expect(page.locator('h1')).to_have_text('Spending over time')
+    page.get_by_label('Report version').select_option('1')
+    expect(page.locator('.cr-warning')).to_contain_text('Could not load')
+    assert page.evaluate('loads')==1
+    button('Try again').click()
+    expect(page.locator('.cr-total')).to_contain_text('SGD 3.21')
+    page.get_by_label('Report version').select_option('2')
+    page.get_by_label('Report version').select_option('1')
+    assert page.evaluate('loads')==2
+    page.evaluate("""() => {
+      stopReports()
+      context.options={domain:'investments'}
+      const period=(start,end,opening,closing,gain,returnBps)=>({
+        opening, closing, gain, returnBps, start, end, flows:{netExternal:closing-opening-gain},
+        series:[{date:start,gain:0,value:opening},{date:end,gain,value:closing}]})
+      const p={ownerId:'test',revision:2,currency:'SGD',range:'1M',
+        current:period('2024-03-31','2024-04-30',10000,11100,100,100),
+        prior:period('2024-02-29','2024-03-31',10000,10000,0,0)}
+      context.state.portfolio={ownerId:'test',revision:2,currency:'SGD',performance:{'1M':p}}
+      window.stopReports=reports()
+    }""")
+    expect(button('Investments')).to_have_attribute('aria-pressed','true')
+    page.get_by_text('Portfolio value').click()
+    expect(page.locator('.cr-badge')).to_have_text('+1.00% return')
+    expect(page.locator('.cr-summary')).to_contain_text('Net flows+SGD 10.00')
+    expect(page.locator('.cr-summary')).to_contain_text('Gain+SGD 1.00')
+    expect(button('5Y')).to_be_disabled()
+    button('Gain').click()
+    expect(page.locator('.cr-total')).to_contain_text('+SGD 1.00')
+    assert page.locator('.cr-plot svg').evaluate('e=>getComputedStyle(e).animationName')=='none'
+    page.get_by_role('slider').press('Home')
+    expect(page.locator('.cr-tooltip')).to_contain_text('31 Mar 2024')
+    page.evaluate("""() => {
+      stopReports()
+      context.options={kind:'value'}
+      const current=context.state.portfolio.performance['1M'].current
+      current.returnBps=null
+      current.returnReason='missing-flow-coverage'
+      current.flows=null
+      current.gain=null
+      window.stopReports=reports()
+    }""")
+    expect(page.locator('.cr-badge')).to_have_count(0)
+    expect(page.locator('.cr-warning')).to_contain_text('Return unavailable')
+    page.evaluate('stopReports()')
     assert not errors, errors
 
 

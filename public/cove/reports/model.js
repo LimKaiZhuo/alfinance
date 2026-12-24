@@ -10,9 +10,11 @@ const templates = new Map([
   ['categories', ['finance', 'Where your money went']],
   ['value', ['investments', 'Portfolio value']],
   ['gain', ['investments', 'Investment gains']],
-  ['shopee', ['finance', 'Shopee spending']]
+  ['shopee', ['finance', 'Shopee spending']],
+  ['allocation', ['investments', 'Holdings & allocation']],
+  ['signals', ['finance', 'Things to check']]
 ])
-const fields = 'id ownerId revision version title kind scope cadence end range currency start category'.split(' ')
+const fields = 'id ownerId revision version title kind scope cadence end range currency start category selection note'.split(' ')
 export function validateReport(input, ownerId) {
   requireValid(input && Object.getPrototypeOf(input) === Object.prototype)
   const report = {}
@@ -24,9 +26,21 @@ export function validateReport(input, ownerId) {
   const { id, revision, version, title, kind, scope, cadence, end, range, currency } = report
   requireValid(token(id) && token(report.ownerId) && (ownerId === undefined || ownerId === report.ownerId))
   requireValid(Number.isSafeInteger(revision) && revision >= 0 && Number.isSafeInteger(version) && version > 0)
-  requireValid(label(title, 96) && templates.has(kind) && templates.get(kind)[0] === scope)
+  requireValid(label(title, 96))
+  if(kind==='trip'){
+    if('note' in report)requireValid(label(report.note,140)&&!/(?:https?:|www\.|javascript:|data:)/i.test(report.note))
+    const items=report.selection
+    requireValid(scope==='finance'&&cadence==='adhoc'&&report.start&&Array.isArray(items)&&items.length>0&&items.length<=300)
+    const seen=new Set()
+    report.selection=Object.freeze(items.map(x=>{
+      requireValid(x?.constructor===Object&&Object.keys(x).sort().join(',')==='category,id'&&
+        token(x.id)&&!seen.has(x.id)&&label(x.category,64)&&!/(?:www\.|https?:|javascript:|data:)/i.test(x.category))
+      seen.add(x.id)
+      return Object.freeze({id:x.id,category:x.category})
+    }))
+  }else requireValid(!('note' in report)&&!('selection' in report)&&templates.has(kind)&&templates.get(kind)[0]===scope)
   requireValid(day(end) && ranges.includes(range) && currencies.has(currency))
-  if (Object.hasOwn(report, 'category')) requireValid(scope === 'finance' && kind !== 'shopee' && label(report.category, 64))
+  if (Object.hasOwn(report, 'category')) requireValid(['categories','spending'].includes(kind) && label(report.category, 80))
   if (Object.hasOwn(report, 'start')) requireValid(day(report.start) && report.start <= end &&
     Date.parse(end) - Date.parse(report.start) < 1827 * 86400000)
   if (cadence === 'monthly') {
@@ -97,10 +111,14 @@ export function period(end, range, start) {
   requireValid(day(end) && ranges.includes(range))
   if (start) {
     requireValid(day(start) && start <= end)
+    if(range==='1M'&&start.endsWith('-01')&&start.slice(0,7)===end.slice(0,7))
+      return {start,end,previousStart:shiftMonths(start,1),previousEnd:shiftMonths(end,1)}
+    if(range==='3M'&&start.endsWith('-01')&&shiftMonths(end,2).slice(0,7)===start.slice(0,7))
+      return {start,end,previousStart:shiftMonths(start,3),previousEnd:shiftMonths(end,3)}
     return { start, end, previousStart: offset(start, (Date.parse(start) - Date.parse(end)) / 86400000 - 1),
       previousEnd: offset(start, -1) }
   }
-  if (range === '1W') return period(end, range, offset(end, -6))
+  if (range === '1W') return { start:offset(end,-6),end,previousStart:offset(end,-13),previousEnd:offset(end,-7) }
   if (range === 'YTD') {
     const previousEnd = shiftMonths(end, 12)
     return { start: end.slice(0, 4) + '-01-01', end, previousStart: previousEnd.slice(0, 4) + '-01-01', previousEnd }
@@ -141,12 +159,12 @@ function pointsFor(rows, report, start, end, coverage, seen) {
       requireValid(Array.isArray(row.items) && row.items.length <= 150)
       requireValid(row.items.reduce((sum, item) => add(sum, item.amountMinor), 0) === amount)
       for (const item of row.items) {
-        requireValid(label(item.category, 64))
+        requireValid(label(item.category, 80))
         include(item.amountMinor, item.category)
       }
     } else {
       const category = row.category ?? 'Unclassified'
-      if (finance) requireValid(label(category, 64))
+      if (finance) requireValid(label(category, 80))
       include(amount, category)
     }
   }
@@ -169,14 +187,21 @@ function pointsFor(rows, report, start, end, coverage, seen) {
   return { points, entries, minor, reason, observed }
 }
 
+export function selectSource(state,report){
+  const sources=[state,...(state.reportSources??[])].filter(s=>
+    s.ownerId===report.ownerId&&(s.sourceRevision??s.revision)===report.revision)
+  if(report.scope==='investments')return sources.find(s=>s.asOf===report.end)??sources[0]
+  return sources[0]
+}
+
 export function project(state, input, range) {
   state = scopedState(state)
   requireValid(token(state.ownerId))
   const report = validateReport(input, state.ownerId)
   const dates = period(report.end, range ?? report.range, range ? undefined : report.start)
-  const source = [state, ...(state.reportSources ?? [])].find(s =>
-    s.ownerId === report.ownerId && (s.sourceRevision ?? s.revision) === report.revision)
+  const source = selectSource(state,report)
   if (!source) return { dates, reason: 'Original source revision unavailable' }
+  if (['trip','allocation','signals'].includes(report.kind))return {dates,focus:report.kind}
   if (report.scope === 'investments') {
     requireValid(source.portfolio?.ownerId === undefined || source.portfolio.ownerId === report.ownerId)
     if (source.portfolio?.performance) return performanceView(source.portfolio, report, range ?? report.range)

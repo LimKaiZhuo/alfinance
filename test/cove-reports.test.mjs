@@ -30,11 +30,11 @@ test('allowlisted report schema rejects untrusted or out-of-budget definitions',
 
 test('monthly plans are immutable, deterministic and isolated from saved definitions', () => {
   const reports = Object.freeze([...planRefresh(state), saved])
-  assert.equal(reports.length, 6)
+  assert.equal(reports.length, 8)
   assert.deepEqual(planRefresh({ ...state, reports, revision: 2 }), [])
   const advanced = { ...state, reports, revision: 3, sourceRevision: 2 }
   const corrected = planRefresh(advanced)
-  assert.equal(corrected.length, 5)
+  assert.equal(corrected.length, 7)
   assert.ok(corrected.every(r => r.version === 2 && r.revision === 2 && r.cadence === 'monthly'))
   const next = planRefresh({ ...advanced, reports: [...corrected, ...reports] }, '2024-05-31')
   assert.ok(next.every(r => r.version === 3 && r.end === '2024-05-31'))
@@ -143,4 +143,16 @@ test('native performance views use range-specific cash-flow adjusted gains and c
   assert.equal(project(input, value).delta, 150)
   assert.deepEqual(project(input, value).current.points[1].observationIds, ['closing'])
   assert.throws(() => project({ ...state, portfolio: { ...input.portfolio, revision: 9 } }, value))
+})
+
+test('January opening week compares to the previous seven dates across year end',()=>{
+ const week={start:'2026-01-01',end:'2026-01-07',previousStart:'2025-12-25',previousEnd:'2025-12-31'}
+ assert.deepEqual(period(week.end,'1W'),week)
+ assert.deepEqual(period(week.end,'1W',week.start),week)
+ assert.equal(period(week.end,'1M',week.start).previousStart,'2025-12-01')
+})
+test('Full admitted label widths render on historical postings and receipt splits',()=>{
+ const category='A'.repeat(80)
+ const ledger=[{...entry,category},{...entry,id:'txn-b',items:[{amountMinor:500,category}]}]
+ assert.equal(project({...state,ledger},{...saved,category}).current.minor,1000)
 })

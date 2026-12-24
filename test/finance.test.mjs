@@ -18,7 +18,7 @@ function receipt(){
 const base=JSON.stringify(statementPacket())
 const state=async f=>{const r=await f('/api/finance');assert.equal(r.status,200);return r.json()}
 test('Pinned state, private incremental upload, idempotency, conflicts and owner corrections',async()=>{
- const {db,fetch,digest}=localSite(base)
+ const {db,fetch,digest}=localSite(base,key(99))
  const batch={schema:1,issuer:key(99),snapshot:digest,statements:[bank()]}
  const upload='/api/finance/import',decide='/api/finance/decision'
  assert.equal((await state(fetch)).rows.length,2)
@@ -67,7 +67,7 @@ test('Hosted evidence before posting and partial Tabby reimbursement',()=>{
 
 test('A missing or wrong pin locks every legacy path including undo',async()=>{
  for(const pin of [undefined,sha('wrong')]){
-  const {db,fetch,env}=localSite(base)
+  const {db,fetch,env}=localSite(base,key(99))
   env.APPROVED_SNAPSHOT_SHA256=pin
   for(const [path,body] of [['/api/personal/undo',{}],['/api/personal'],['/api/personal/evidence'],['/api/finance']]){
    const res=await fetch(path,body)
@@ -78,7 +78,7 @@ test('A missing or wrong pin locks every legacy path including undo',async()=>{
  }
 })
 test('Identity reset cannot duplicate a source under a fresh account',async()=>{
- const {fetch,db,digest}=localSite(base),s=bank()
+ const {fetch,db,digest}=localSite(base,key(99)),s=bank()
  const upload=statements=>({schema:1,issuer:key(99),snapshot:digest,statements})
  assert.equal((await fetch('/api/finance/import',upload([s]))).status,200)
  const copy={...s,id:key(29),account:key(28),rows:[{...s.rows[0],id:key(27)}]}

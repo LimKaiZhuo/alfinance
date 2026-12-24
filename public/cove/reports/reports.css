@@ -1,87 +1,139 @@
+@charset "UTF-8";
+.cove:has(.cr-reader) .cv-top { display:none }
+.cove:has(.cr-reader) { background:radial-gradient(ellipse at 82% 0%,#deede2,transparent 51%),var(--cv-paper) }
 .cove-reports {
-  --cr-paper: var(--sheet, #fffef9);
-  --cr-ink: var(--ink, #203936);
-  --cr-accent: var(--jade, #136859);
-  --cr-muted: var(--muted, #546764);
-  --cr-line: var(--line, #d8e1da);
-  width: min(100%, 1024px);
-  margin-inline: auto;
-  padding: 14px clamp(10px, 3vw, 28px) calc(88px + env(safe-area-inset-bottom));
-  color: var(--cr-ink);
-  font: 14px/1.4 system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  --cr-paper:#fffef9;
+  --cr-ink:var(--ink,#203936);
+  --cr-accent:var(--jade,#126453);
+  --cr-muted:var(--muted,#546764);
+  --cr-line:var(--line,#d8e1da);
+  --cr-serif:var(--cv-serif,Georgia,serif);
+  --cr-light:linear-gradient(145deg,#ffffffda,#fffef876);
+  --cr-gloss:inset 0 1px 2px white,0 2px 8px #142d2912,0 1px 2px #163d360a;
+  width:min(100%,680px);
+  margin-inline:auto;
+  padding-block:clamp(7px,1.5vw,18px) 34px;
+  color:var(--cr-ink);
+  font:14px/1.4 -apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
 }
-.cove-reports, .cove-reports * { box-sizing: border-box; min-width: 0 }
-.cove-reports h1, .cove-reports h2 { margin: 0; letter-spacing: -.03em; color: inherit }
-.cove-reports h1 { font: 500 clamp(24px, 4vw, 32px)/1.18 var(--book, Georgia, serif) }
-.cove-reports h1:focus { outline: none }
-.cove-reports h2 { margin: 20px 0 10px; font: 600 16px/1.25 system-ui, sans-serif }
-.cove-reports .cr-panel h2 { margin-top: 0 }
-.cove-reports :is(button, input, select, summary) {
-  display: block;
-  max-width: 100%;
-  min-height: 42px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  touch-action: manipulation;
+.cove-reports,.cove-reports * { box-sizing:border-box; min-width:0 }
+.cove-reports.cr-reader { width:min(100%,755px); padding-top:max(11px,env(safe-area-inset-top)) }
+.cove-reports h1,.cove-reports h2 { margin:0; letter-spacing:-.035em; color:inherit }
+.cove-reports h1 { font:625 clamp(25px,6.8vw,32px)/1.08 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:-.049em }
+.cove-reports.cr-reader h1 { font:normal clamp(24px,4vw,32px)/1.12 var(--cr-serif); letter-spacing:-.04em }
+.cove-reports h1:focus { outline:none }
+.cove-reports h2 { margin:16px 0 7px; font-size:16px; font-weight:610 }
+.cove-reports .cr-row:has(>h2) { margin:14px 0 5px }
+.cove-reports .cr-row h2 { margin:0 }
+.cove-reports :is(button,input,select,summary) {
+  display:block; max-width:100%; min-height:44px; background:transparent; color:inherit;
+  font:inherit; border:0; cursor:pointer; touch-action:manipulation;
 }
-.cove-reports :focus-visible { outline: 2px solid var(--cr-accent); outline-offset: 2px }
-.cove-reports button { padding: 6px 9px; font-weight: 600; color: var(--cr-accent); border-radius: 12px }
-.cove-reports button:disabled { opacity: .55; cursor: default }
-.cove-reports button.cr-primary, .cove-reports button[aria-pressed=true] {
-  background: var(--cr-accent);
-  color: white;
-  padding-inline: 14px;
+.cove-reports :focus-visible { outline:2px solid var(--cr-accent); outline-offset:2px }
+.cove-reports button { padding:6px 9px; font-weight:560; color:var(--cr-accent); border-radius:24px; text-align:center }
+.cove-reports button:disabled { opacity:.55;cursor:default }
+.cove-reports button.cr-primary { background:var(--cr-accent); color:white; padding-inline:14px }
+.cove-reports button.cr-back,.cove-reports select.cr-history {
+  border:0; border-radius:26px; font-size:13px; font-weight:570; color:var(--cr-accent);
+  background:var(--cr-light); box-shadow:var(--cr-gloss); padding:0 13px;
 }
-.cove-reports .cr-row, .cove-reports button.cr-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  text-align: left;
+.cove-reports select.cr-history { background:transparent; box-shadow:none; font-weight:400; padding:0 2px; color:var(--cr-muted) }
+.cove-reports .cr-row,.cove-reports button.cr-card,.cove-reports .cr-summary,.cove-reports .cr-comparison {
+  display:flex; align-items:center; justify-content:space-between; gap:8px; text-align:left;
 }
-.cove-reports .cr-row { flex-wrap: wrap }
-.cove-reports .cr-row + .cr-kicker { margin-top: 12px }
-.cove-reports .cr-kicker { color: var(--cr-accent); font: 700 10px/1.6 system-ui; text-transform: uppercase; letter-spacing: .11em }
-.cove-reports .cr-hint { display: block; margin-block: 4px; font: 400 12px/1.45 system-ui; color: var(--cr-muted) }
+.cove-reports .cr-row { flex-wrap:wrap }
+.cove-reports .cr-hint { display:block; margin-block:3px; font:400 12.5px/1.42 -apple-system,BlinkMacSystemFont,Arial,sans-serif; color:var(--cr-muted) }
 .cove-reports .cr-segments {
-  margin: 15px 0;
-  display: flex;
-  gap: 2px;
-  border-radius: 15px;
-  padding: 3px;
-  background: #748a7d18;
+  margin:5px 0 0; display:flex; gap:2px; border-radius:28px; padding:2px;
+  background:linear-gradient(130deg,#244b4610,#566f5f17); box-shadow:inset 0 1px 1px #23423905;
 }
-.cove-reports .cr-segments button { flex: 1; padding-inline: 4px; font-size: 13px }
-.cove-reports .cr-ranges { margin: 0 0 12px; flex-wrap: wrap }
-.cove-reports .cr-ranges button { flex: 1 1 30px; padding: 0; font-size: 12px; min-height: 38px }
-.cove-reports .cr-list, .cove-reports .cr-detail { display: grid; gap: 10px; align-items: start }
-.cove-reports .cr-detail { margin-top: 14px }
-.cove-reports button.cr-card, .cove-reports .cr-panel {
-  border: 1px solid var(--cr-line);
-  background: var(--cr-paper);
-  border-radius: 17px;
-  padding: clamp(12px, 2vw, 18px);
+.cove-reports .cr-segments button { flex:1; padding-inline:4px; font-size:14px; font-weight:430; color:#3c5450 }
+.cove-reports .cr-segments button[aria-pressed=true] {
+  background:var(--cr-light); color:#153d35; font-weight:620; box-shadow:var(--cr-gloss);
 }
-.cove-reports button.cr-card { width: 100%; color: var(--cr-ink); font-size: 15px }
-.cove-reports button.cr-card:hover { border-color: var(--cr-accent) }
-.cove-reports .cr-panel button.cr-card { margin-block: 8px }
-.cove-reports .cr-arrow { font: 24px Georgia, serif; color: var(--cr-accent) }
-.cove-reports .cr-total { font: 600 clamp(22px, 3.4vw, 30px)/1.2 system-ui; letter-spacing: -.04em }
-.cove-reports .cr-chart { margin-top: 12px }
-.cove-reports .cr-tooltip { display: block; font-size: 13px; color: var(--cr-accent); font-weight: 650 }
-.cove-reports .cr-plot { height: clamp(145px, 21vh, 235px); touch-action: pan-y; user-select: none; cursor: crosshair; margin-top: 8px }
-.cove-reports .cr-plot svg { width: 100%; height: 100%; display: block }
-.cove-reports .cr-gridline { stroke: var(--cr-line); stroke-width: 1 }
-.cove-reports .cr-negative { fill: var(--red, #ba5134) }
-.cove-reports .cr-positive { fill: var(--cr-accent) }
-.cove-reports .cr-marker { fill: var(--cr-paper); stroke: var(--cr-accent); stroke-width: 3 }
-.cove-reports .cr-cursor { stroke: var(--cr-ink); stroke-width: 1.5; stroke-dasharray: 4 }
-.cove-reports .cr-line { fill: none; stroke: var(--cr-accent); stroke-width: 3; vector-effect: non-scaling-stroke }
+.cove-reports .cr-mode { margin:0; background:transparent; box-shadow:none }
+.cove-reports .cr-mode button { min-height:36px; min-width:58px; font-size:13px; white-space:nowrap; padding:0 8px }
+.cove-reports .cr-ranges { margin:13px auto 0; max-width:425px; flex-wrap:wrap }
+.cove-reports .cr-ranges button { flex:1 1 30px; padding:0; font-size:13px }
+.cove-reports .cr-ranges button:first-child:nth-last-child(8) { flex-basis:47px }
+.cove-reports button.cr-card { width:100%; color:var(--cr-ink); font-size:15px; padding:10px 4px; border-radius:0; gap:11px }
+.cove-reports .cr-entry { flex:1 }
+.cove-reports .cr-card strong { font-weight:520; letter-spacing:-.018em }
+.cove-reports .cr-card .cr-hint { margin:2px 0 0 }
+.cove-reports .cr-card + .cr-card { border-top:1px solid var(--cr-line) }
+.cove-reports .cr-featured + .cr-card { border:0 }
+.cove-reports .cr-arrow { font:21px var(--cr-serif); color:var(--cr-accent) }
+.cove-reports button.cr-featured {
+  box-shadow:var(--cr-gloss); padding:12px 12px 12px 16px; border-radius:18px;
+  background:linear-gradient(110deg,#ffffffed,#e0f2e9ab),linear-gradient(164deg,transparent 70%,#7db9a347 70%);
+}
+.cove-reports .cr-featured strong { font:normal clamp(19px,3.6vw,23px)/1.13 var(--cr-serif); letter-spacing:-.035em }
+.cove-reports .cr-preview { width:28%; height:42px; overflow:visible }
+.cove-reports .cr-symbol { display:grid; place-items:center; width:35px; height:35px; border-radius:12px; background:#77539221; color:#796394 }
+.cove-reports .cr-symbol:before { content:''; width:15px; height:15px; border:4px solid; border-left-color:#fff9; border-radius:50% }
+.cove-reports .cr-shopee { background:#ee874f25; color:#ad5234 }
+.cove-reports .cr-shopee:before { border:2px solid; border-radius:3px; height:13px; box-shadow:0 -5px 0 -2px currentColor }
+.cove-reports .cr-gain,.cove-reports .cr-spending,.cove-reports .cr-value { background:#19746013; color:#197460 }
+.cove-reports :is(.cr-gain,.cr-spending,.cr-value):before { border:0; border-radius:0; background:currentColor;
+  clip-path:polygon(0 55%,20% 55%,20% 100%,0 100%,0 55%,40% 55%,40% 28%,60% 28%,60% 100%,40% 100%,40% 55%,80% 55%,80% 0,100% 0,100% 100%,80% 100%,80% 55%) }
+.cove-reports button.cr-card:hover { color:var(--cr-accent) }
+.cove-reports.cr-reader > .cr-row:first-of-type { margin-bottom:11px }
+.cove-reports .cr-detail { display:grid; gap:10px; align-items:start; margin-top:14px }
+.cove-reports .cr-amount { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:4px }
+.cove-reports .cr-total { color:#096451; font:500 clamp(29px,6.8vw,41px)/1.18 -apple-system,BlinkMacSystemFont,Arial,sans-serif; letter-spacing:-.055em }
+.cove-reports .cr-badge { font-size:13px; font-weight:610; padding:4px 9px; border-radius:20px; background:#237b6412; color:#135644 }
+.cove-reports .cr-up,.cove-reports .cr-warning { color:#93451e; background:#c5844915 }
+.cove-reports .cr-warning { padding:8px; font-size:13px; border-radius:11px; margin-block:5px }
+.cove-reports .cr-chart {
+  margin:23px 0 0; display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:9px; row-gap:7px; padding-left:4px;
+}
+.cove-reports .cr-plot {
+  height:clamp(166px,26vh,260px); touch-action:pan-y; user-select:none; cursor:crosshair; position:relative;
+}
+.cove-reports .cr-plot svg { width:100%; height:100%; display:block; overflow:visible }
+.cove-reports .cr-axis,.cove-reports .cr-dates {
+  display:flex; justify-content:space-between; font-size:12px; color:var(--cr-muted);
+}
+.cove-reports .cr-axis { flex-direction:column; text-align:right; margin:-8px 0 }
+.cove-reports .cr-tooltip {
+  position:absolute; top:-16px; background:#fffffff5; box-shadow:0 1px 8px #0002; padding:5px 9px;
+  border-radius:12px; color:var(--cr-accent); font-weight:600; font-size:12px; width:max-content; max-width:100%; pointer-events:none;
+}
+.cove-reports .cr-gridline { stroke:#1d41382e; stroke-width:1; stroke-dasharray:3 2; vector-effect:non-scaling-stroke }
+.cove-reports .cr-negative { fill:var(--red,#ba5134) }
+.cove-reports .cr-positive { fill:var(--cr-accent) }
+.cove-reports .cr-marker {
+  position:absolute; transform:translate(-50%,-50%); width:12px; height:12px; border-radius:50%;
+  background:#00775e; border:2px solid white; box-shadow:0 0 0 4px #11755b22; pointer-events:none;
+}
+.cove-reports .cr-cursor { stroke:var(--cr-muted); stroke-width:1; stroke-dasharray:4; vector-effect:non-scaling-stroke }
+.cove-reports .cr-line { fill:none; stroke:#00775e; stroke-width:2.25; vector-effect:non-scaling-stroke; stroke-linejoin:round }
+.cove-reports .cr-prior { stroke:#a44c2d; stroke-dasharray:4 3; stroke-width:1.55 }
+.cove-reports button.cr-comparison {
+  width:100%; font-size:13px; min-height:46px; font-weight:400; padding:0; border-radius:0; color:#894321;
+  border-bottom:1px solid var(--cr-line); background:transparent;
+}
+.cove-reports .cr-comparison span:before { content:''; display:inline-block; width:17px; border-top:2px dashed; margin:0 6px 3px 0 }
+.cove-reports .cr-comparison strong { text-align:right; font-weight:600 }
+.cove-reports .cr-comparison[aria-pressed=true] strong:after { content:' ◉' }
+.cove-reports .cr-comparison[aria-pressed=false]:enabled strong:after { content:' ○' }
+.cove-reports .cr-summary { padding:10px 0 13px; border-bottom:1px solid var(--cr-line) }
+.cove-reports .cr-summary > :nth-child(2) { text-align:center }
+.cove-reports .cr-summary > :last-child { text-align:right }
+.cove-reports .cr-summary strong { font-weight:600; letter-spacing:-.025em }
+.cove-reports .cr-note { border-bottom:1px solid var(--cr-line); padding-bottom:4px }
+.cove-reports .cr-note summary { display:flex; align-items:center; justify-content:space-between; color:var(--cr-accent) }
+.cove-reports .cr-note summary:after { content:'+'; font-size:19px }
+.cove-reports .cr-note[open] > summary:after { content:'−' }
+.cove-reports .cr-note .cr-row { padding-block:5px }
+@media(prefers-reduced-motion:no-preference) {
+  .cove-reports .cr-plot svg { animation:cr-reveal .42s cubic-bezier(.2,.75,.4,1) both }
+  .cove-reports button { transition:transform .16s ease-out }
+  .cove-reports button:active { transform:scale(.98) }
+}
+@keyframes cr-reveal { from{clip-path:inset(-10px 100% -10px -10px)} to{clip-path:inset(-10px)} }
 .cove-reports .cr-category summary { padding: 12px 0 }
 .cove-reports .cr-category summary::-webkit-details-marker { display: none }
 .cove-reports .cr-category summary strong::before { content: '+ '; color: var(--cr-accent) }
@@ -102,15 +154,48 @@
 .cove-reports input { cursor: text }
 .cove-reports .cr-result { padding: 12px; background: #748a7d12; border-radius: 12px }
 .cove-reports .cr-result .cr-row { margin-top: 8px }
-@media (min-width: 760px) {
-  .cove-reports .cr-list { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .cove-reports .cr-detail:has(> :nth-child(2)) { grid-template-columns: 1.4fr 1fr; gap: 16px }
-  .cove-reports .cr-segments:not(.cr-ranges) { max-width: 440px }
-  .cove-reports .cr-detail .cr-plot { height: 245px }
-  .cove-reports h1 + .cr-form { max-width: 510px }
-}
 .cove-reports .cr-orders .cr-row { padding-block: 8px; border-bottom: 1px solid var(--cr-line) }
 .cove-reports .cr-months { width: 100%; font-size: 12px; text-align: right; table-layout: fixed; border-collapse: collapse }
 .cove-reports .cr-months :is(th, td) { padding: 7px 3px; border-bottom: 1px solid var(--cr-line); font-variant-numeric: tabular-nums }
 .cove-reports .cr-months th:first-child { text-align: left }
 .cove-reports .cr-flow { width: 100%; display: block; margin: 12px auto; max-width: 400px }
+.cove-reports .cr-form { margin:18px auto 0; max-width:540px }
+.cove-reports .cr-form [hidden] { display:none }
+.cove-reports .cr-orders .cr-row,.cove-reports .cr-result .cr-row { display:flex; justify-content:space-between }
+@media (min-width:760px) {
+  .cove-reports .cr-detail { grid-template-columns:1fr 1fr; gap:24px }
+  .cove-reports .cr-plot { height:260px }
+  .cove-reports .cr-summary strong { font-size:17px }
+}
+@media (max-width:365px) {
+  .cove-reports .cr-summary strong,.cove-reports .cr-ranges button,.cove-reports button.cr-comparison { font-size:12px }
+  .cove-reports .cr-total { font-size:26px }
+}
+.cove-reports .cr-intro { margin-top:11px }
+.cove-reports .cr-saved { margin:24px 0 15px; border-bottom:1px solid var(--cr-line); padding-bottom:8px }
+.cove-reports .cr-saved h2 { font:normal clamp(22px,3vw,28px)/1.15 var(--cr-serif); letter-spacing:-.035em }
+.cove-reports .cr-stamp { width:clamp(43px,13vw,64px); aspect-ratio:1; border-radius:24%; box-shadow:var(--cr-gloss);
+  background:url(../shell/sun.svg) 78% 17%/42% auto no-repeat,url(../shell/shore.svg) center bottom/230% 65% no-repeat,linear-gradient(#ffcd9e,#f7f4e8) }
+.cove-reports .cr-saved .cr-card:nth-of-type(even) .cr-stamp { filter:hue-rotate(140deg) }
+.cove-reports .cr-result { padding:0; margin-top:12px; background:transparent }
+.cove-reports .cr-growth { font-size:13px; color:var(--cr-muted); margin-top:14px }
+.cove-reports .cr-growth svg { display:block; width:100%; height:clamp(120px,18vh,200px); overflow:visible;
+  background:repeating-linear-gradient(transparent 0 32px,var(--cr-line) 32px 33px) }
+.cove-reports .cr-growth input { width:100%; margin:0; padding:0; accent-color:var(--cr-accent); cursor:ew-resize }
+.cove-reports form.cr-simulation { margin:18px 0; max-width:none; display:grid; grid-template-columns:1fr 1fr }
+.cove-reports form.cr-simulation > :not(label),.cove-reports form.cr-simulation label:last-of-type { grid-column:1/-1 }
+.cove-reports .cr-axis { max-width:30vw }
+.cove-reports .cr-saved .cr-card { padding-block:14px }
+.cove-reports .cr-saved .cr-card strong { font-weight:580 }
+.cove-reports .cr-saved .cr-card > strong { text-align:right; max-width:35% }
+@media (max-width:365px) {
+  .cove-reports .cr-row:has(.cr-mode) h1 { font-size:21px }
+  .cove-reports .cr-mode button { min-width:54px; padding-inline:5px }
+  .cove-reports .cr-saved .cr-card { font-size:14px; gap:7px }
+}
+.cove-reports .cr-category summary:has(meter){display:grid;gap:8px}
+.cove-reports .cr-category meter{margin:0;display:block;width:100%;height:12px;accent-color:#15664e}
+.cove-reports .cr-allocation,.cove-reports .cr-trip,.cove-reports .cr-signals{background:#1b725415}
+.cove-reports .cr-allocation:before,.cove-reports .cr-trip:before,.cove-reports .cr-signals:before{content:'◔';color:#20644c;font-size:22px}
+.cove-reports .cr-signals:before{content:'↗'}
+.cove-reports .cr-trip:before{content:'✈'}

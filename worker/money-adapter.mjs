@@ -1,16 +1,20 @@
+import {label as reportLabel} from '../public/cove/reports/validation.js'
+import {matchedShopee} from '../public/cove/reports/sources.js'
+import {auditCoverage} from './coverage.mjs'
 import {reconcile} from '../src/cove/match/index.mjs'
 import {projectBank} from './ledger-adapter.mjs'
 import {check,fields,token,label} from '../src/cove/ledger/statements.mjs'
 
 function evidenceRecord(e,revision){
- fields(e,'id sourceRef sourceFactId channel type date currency totalMinor merchant reference accountId bank category transactionId shareMinor paidBy billId confidence items')
+ fields(e,'id sourceRef sourceFactId channel orderId type date currency totalMinor merchant reference accountId bank category transactionId shareMinor paidBy billId confidence items')
  check(token(e.id)&&token(e.sourceRef)&&['screenshot','email','tabby','receipt','invoice','alert','settlement','wallet','instalment','waiver'].includes(e.type))
  check(['Tabby','Gmail','Grab','Shopee','PayLah','UOB','DBS','Receipt','Screenshot'].includes(e.channel))
  check(['supported','uncertain'].includes(e.confidence)&&/^[A-Z]{3}$/.test(e.currency)&&/^20\d\d-\d\d-\d\d$/.test(e.date))
  check(Number.isSafeInteger(e.totalMinor)&&e.totalMinor>0)
  for(const k of ['sourceFactId','accountId','transactionId','reference','billId'])if(k in e)check(token(e[k]))
+ if('orderId'in e)check(e.channel==='Shopee'&&token(e.orderId)&&['receipt','email','invoice'].includes(e.type))
  if('bank'in e)check(['UOB','DBS'].includes(e.bank))
- const safe=x=>label(x)&&!/[<>]|www\./i.test(x)
+ const safe=x=>label(x)&&reportLabel(x,80)&&!/[<>]|www\./i.test(x)
  for(const k of ['merchant','category'])if(k in e)check(safe(e[k]))
  if('shareMinor'in e)check(e.type==='tabby')
  if('paidBy'in e)check(['me','other'].includes(e.paidBy)&&['settlement','tabby'].includes(e.type))
@@ -52,7 +56,23 @@ export function moneyView(ctx){
    r.reasons.push(effective.reason)
   }
  }
- return {ledger,reconciliation,coverage:ledger.coverage}
+ const byProof=new Map(evidence.map(x=>[x.id,x]))
+ const marketRows=reconciliation.rows.map(r=>{
+  const proof=r.evidence.some(x=>x.provenance?.channel==='Shopee'&&['transaction-id','reference'].includes(x.basis))
+  return proof?{...r,description:'Shopee'}:r
+ })
+ reconciliation.shopee=matchedShopee(marketRows)
+ const marketById=new Map(reconciliation.rows.map(r=>[r.id,r]))
+ for(const fact of reconciliation.shopee){
+  if(fact.role!=='purchase'||fact.status!=='verified')continue
+  const sale=marketById.get(fact.transactionId)
+  const ids=new Set(sale.evidence.filter(e=>['transaction-id','reference'].includes(e.basis))
+   .map(e=>byProof.get(e.id)?.orderId).filter(Boolean))
+  if(ids.size===1)fact.orderId=[...ids][0]
+  if(ids.size>1)fact.status='unknown'
+ }
+ const audit=auditCoverage(ledger,reconciliation)
+ return {ledger,reconciliation,coverage:{...ledger.coverage,audit}}
 }
 export function prepareEvidence(ctx,args){
  const {id,requestId,expected,evidence}=args

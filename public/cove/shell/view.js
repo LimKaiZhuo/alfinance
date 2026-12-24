@@ -88,3 +88,13 @@ export function singleOwner(snapshot) {
   }
   return true
 }
+
+export function dateText(date, fields = {day:'numeric',month:'short',year:'numeric'}) {
+  return isDay(date) ? new Intl.DateTimeFormat('en-GB',{...fields,timeZone:'UTC'}).format(new Date(date)) : ''
+}
+export function chevron() {
+  const icon = svg('svg',{viewBox:'0 0 24 24',width:16,height:16,fill:'none',stroke:'currentColor',
+    'stroke-width':1.65,'stroke-linejoin':'round','stroke-linecap':'round','aria-hidden':'true'})
+  icon.append(svg('path',{d:'m9 5 7 7-7 7'}))
+  return icon
+}

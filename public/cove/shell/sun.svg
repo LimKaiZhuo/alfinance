@@ -1,17 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <defs>
-    <linearGradient id="light" x2="0" y2="1">
-      <stop stop-color="#ca5033"/><stop offset="1" stop-color="#f0a261"/>
-    </linearGradient>
-    <mask id="alfie">
-      <circle cx="60" cy="60" r="58" fill="white"/>
-      <path d="M39 118q1-12 9-19-9-3-15-13c-8 6-18-2-17-12-2-6 0-12 5-18 1-7 5-12 10-15q3-8 12-11 3-6 10-6l-2 4q5-5 11-6l-1 4q7-3 11 1 14 1 20 17 6 3 8 14c8 12 5 25-2 28q-6 3-11-1-5 10-14 14 7 6 10 19Z"/>
-      <g fill="white">
-        <ellipse cx="45" cy="64" rx="4" ry="4.8"/><ellipse cx="76" cy="64" rx="4" ry="4.8"/>
-        <path d="M53 77q1-4 8-4t7 4q-2 6-7 6t-8-6Z"/>
-        <path d="M31 52q-6 17 3 31-4-11-3-31M90 52q6 17-3 31 4-11 3-31"/>
-      </g>
-    </mask>
-  </defs>
-  <path fill="url(#light)" mask="url(#alfie)" d="M0 0H120V120H0Z"/>
-</svg>
+<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="dawn" x2=".24" y2="1"><stop stop-color="#ea956b"/><stop offset="1" stop-color="#c75136"/></linearGradient>
+ <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48">
+ <rect width="48" height="48" fill="white"/>
+ <g transform="translate(24 21.3) rotate(-7) scale(.81) translate(-24 -24)" fill="black">
+ <path d="M13 26C14 13 18 10 24 10S35 14 35 26Q36 36 24 37T13 26Z"/>
+ <path d="M16 13Q6 15 6 26Q6 32 11 31Q9 21 16 13ZM32 13Q42 15 42 26Q42 32 37 31Q39 21 32 13Z"/>
+ <g fill="white"><circle cx="19" cy="22.5" r="1.85"/><circle cx="29" cy="22.5" r="1.85"/><path d="M21 27Q24 25 27 27Q27 30 24 31Q21 30 21 27Z"/></g><path d="M24 30v1q-2 3-4 1m4-1q2 3 4 1" fill="none" stroke="white" stroke-width="1.35" stroke-linecap="round"/></g>
+ </mask>
+</defs><circle cx="24" cy="24" r="24" fill="url(#dawn)" mask="url(#cut)"/></svg>

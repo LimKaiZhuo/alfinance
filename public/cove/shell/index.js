@@ -1,54 +1,81 @@
-import {button, el, note, panel, row, list, svg, singleOwner} from './view.js'
+import {button, el, note, list, svg, singleOwner, dateText, chevron, money} from './view.js'
 import {mountInvest, brokerGaps, brokerRows} from '../invest/index.js'
 import {mountMoney} from '../money/index.js'
 import {moneyData} from '../money/model.js'
 
 const sections = {
-  home:['Home','M3 11 12 3 21 11M5 10V21H10V15H14V21H19V10'],
-  money:['Money','M19 8V5Q19 3 17 4L5 7Q3 7 3 10V18Q3 20 5 20H21V8H4M21 12H16Q14 14 16 16H21'],
-  invest:['Invest','M3 19H21M4 15 10 9 14 12 21 4M15 4H21V10'],
-  reports:['Reports','M5 3H15L19 7V21H5ZM9 16H15M9 12H15M9 8H11'],
-  lab:['Lab','M9 3H15M10 3V9L4 19Q3 21 6 21H18Q21 21 20 19L14 9V3M8 13Q10 15 12 13T16 13']
+  home:['Home','M3 10 12 3l9 7v10h-6v-7H9v7H3Z'],
+  money:['Money','M2 9 12 3l10 6ZM5 12v6M12 12v6M19 12v6M2 21h20'],
+  invest:['Invest','M3 4v16h18M6 14l4-5 4 3 7-8'],
+  reports:['Reports','M5 3h14a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM8 8h8m-8 4h8m-8 4h4'],
+  lab:['Lab','M8 3h8M10 3v6L4 19a1.4 1.4 0 0 0 1.2 2h13.6A1.4 1.4 0 0 0 20 19L14 9V3M8 13c3 3 5-2 9 1']
 }
 function icon(name) {
-  const node = svg('svg',{viewBox:'0 0 24 24',width:22,height:22,fill:'none',stroke:'currentColor',
+  const node = svg('svg',{viewBox:'0 0 24 24',width:21,height:21,fill:'none',stroke:'currentColor',
     'stroke-width':1.65,'stroke-linejoin':'round','stroke-linecap':'round','aria-hidden':'true'})
-  node.append(svg('path',{d:sections[name][1]}))
+  node.append(svg('path',{d:name === 'import' ? 'M12 16V3M6 9l6-6 6 6M4 14v6h16v-6' : sections[name][1]}))
   return node
 }
 function home(root,ui) {
   const {state,go} = ui
-  const {entries,unmatched,missing} = moneyData(state)
+  const {entries,unmatched,missing,warning} = moneyData(state)
   const gaps = list(state.coverage?.gaps ?? state.ledger?.coverage?.gaps ?? state.coverage)
-  const issues = new Set([...entries.filter(e => e.needsReview),...missing]).size
-  const reports = list(state.reports?.items ?? state.reports)
-  const brokers = brokerRows(state.portfolio)
-  const dates = brokers.map(x=>x.date).filter(Boolean).sort()
-  const portfolioGaps = brokerGaps(state.portfolio)
-  const moneyCount = issues + gaps.length
-  const count = moneyCount + portfolioGaps.length
-  const hero = el('div','cv-hero',
-    el('div','cv-kicker','Alfie Finance'),
-    el('h1','',count ? count+' to check' : 'At a glance'),
-    note(state.coverage?.asOf ? 'Through '+state.coverage.asOf : 'Your financial overview'))
-  const quick = panel('Overview')
-  function shortcut(key,description,badge) {
-    const item = button(row(sections[key][0],badge,description),()=>go(key),'cv-link cv-shortcut')
-    item.prepend(icon(key))
-    item.append(el('span','cv-chevron','›'))
-    quick.append(item)
+  const flagged = new Set([...entries.filter(e => e.needsReview),...missing])
+  const issues = flagged.size
+  const portfolio = state.portfolio
+  const brokers = brokerRows(portfolio)
+  const portfolioGaps = brokerGaps(portfolio)
+  const date = state.asOf ?? state.coverage?.asOf ?? portfolio?.asOf
+  const month = dateText(date,{month:'long',year:'numeric'})
+  const check = issues > 0
+  const action = button(check ? 'Statement exceptions' : entries.length ? 'Open Money' : 'Statement coverage',
+    () => go('money',check ? {reviewAll:true} : {extras:!entries.length}),'cv-glass')
+  action.append(chevron())
+  const count = new Intl.NumberFormat('en-SG')
+  const headline = check ? issues === 1 ? 'One question.' : count.format(issues)+' to check.'
+    : entries.length ? 'At a glance.' : 'Welcome.'
+  const single = issues === 1 ? flagged.values().next().value : null
+  const detail = warning || (single ? [single.bank,single.amount != null ? money(single.amount,single.currency) : null,
+    dateText(single.row.date)].filter(Boolean).join(' · ') : check ? 'Flagged postings across all periods.' :
+    entries.length ? count.format(entries.length)+' postings on file.' : 'No bank postings on file.')
+  const hero = el('div','cv-hero',el('div','cv-sun'),el('div','cv-birds'),
+    el('div','cv-welcome',el('div','cv-kicker',month ? month+'   /   Monthly check-in' : 'Monthly check-in'),
+      el('h1','',headline),note(detail),action))
+
+  function line(parent,title,detail,open,iconName,value) {
+    const item = button(el('span','cv-copy',el('b','',title),el('small','',detail)),open,'cv-line')
+    if (iconName) item.prepend(el('span','cv-disc cv-disc-'+iconName,icon(iconName)))
+    if (value) item.append(el('b','',value))
+    item.append(chevron())
+    parent.append(item)
   }
-  shortcut('money',entries.length ? entries.length+' postings · all periods' : 'Statement matching',
-    moneyCount ? moneyCount+' to check' : entries.length ? 'Review' : 'No entries')
-  shortcut('invest',dates.length ? 'Latest · '+dates.at(-1) : 'Broker statements',
-    portfolioGaps.length ? portfolioGaps.length+' to check' : brokers.length ? brokers.length+' on file' : 'No statements')
-  shortcut('reports','Your analyses',reports.length ? reports.length+' reports' : 'Explore')
-  const attention = panel('Needs attention')
-  if (issues) attention.append(button(row('Statement exceptions',issues+' ›','Review all months'),()=>go('money',{reviewAll:true}),'cv-link'))
-  if (unmatched.length) quick.append(button(row('Unlinked evidence',unmatched.length+' ›'),()=>go('money',{extras:true}),'cv-link'))
-  if (gaps.length) attention.append(button(row('Coverage gaps',gaps.length+' ›'),()=>go('money',{extras:true}),'cv-link'))
-  if (portfolioGaps.length) attention.append(button(row('Broker statements',portfolioGaps.length+' ›'),()=>go('invest',{gaps:true}),'cv-link'))
-  root.replaceChildren(hero,el('div',count ? 'cv-grid' : 'cv-single',quick,count ? attention : null))
+  const files = el('section','',el('h2','','Statements'))
+  const gap = gaps[0]
+  const bankDetail = gaps.length ? [gap?.bank,gap?.reason].filter(Boolean).join(' · ') || 'Check statement dates'
+    : entries.length ? count.format(entries.length)+' postings' : 'No postings'
+  line(files,gaps.length ? 'Coverage gaps' : 'Bank statements',gaps.length > 1 ? gaps.length+' to check' : bankDetail,
+    () => go('money',{extras:!!gaps.length}),'money')
+  const first = portfolioGaps[0]
+  const brokerDetail = portfolioGaps.length > 1 ? portfolioGaps.length+' to check'
+    : first ? typeof first === 'string' ? first : [first.broker,first.reason].filter(Boolean).join(' · ')
+    : brokers.length ? brokers.length+' on file' : 'No records'
+  line(files,'Broker statements',brokerDetail,() => go('invest',{gaps:!!portfolioGaps.length}),'invest')
+  if (unmatched.length) line(files,'Unlinked evidence',count.format(unmatched.length)+' records',
+    () => go('money',{extras:true}),'money')
+
+  const reports = el('section','',el('h2','','Latest reports'))
+  const monthly = list(state.reports?.items ?? state.reports).filter(r => r.cadence === 'monthly')
+  function report(domain,kind,title,description) {
+    const latest = monthly.filter(r => r.kind === kind).sort((a,b) => b.version-a.version)[0]
+    const end = dateText(latest?.end)
+    const amount = kind === 'value' && latest && latest.end === portfolio?.asOf &&
+      latest.currency === portfolio.currency && latest.revision === (state.sourceRevision ?? state.revision)
+        ? money(portfolio.total,portfolio.currency) : null
+    line(reports,title,end ? 'Through '+end : description,() => go('reports',{domain,kind}),null,amount)
+  }
+  report('finance','spending','Personal spending','Spending over time')
+  report('investments','value','Portfolio value','Investment history')
+  root.replaceChildren(hero,el('div','cv-home',files,reports))
 }
 
 export function mountShell(root, context) {
@@ -69,7 +96,21 @@ export function mountShell(root, context) {
   status.setAttribute('role','status')
   const dialog = el('dialog','cv-sheet')
   const brand = button('Alfie Finance',()=>go('home'),'cv-brand')
-  const wrapper = el('div','cove',el('div','cv-top',brand,nav),status,main,dialog)
+  const upload = typeof context.importBatch === 'function'
+    ? button('Import',async () => {
+      if (upload.disabled || disposed || !singleOwner(state)) return
+      const current = generation
+      upload.disabled = true
+      try {
+        await context.importBatch()
+      } catch {
+        if (current === generation) status.textContent = 'Import unconfirmed. Check your statements.'
+      } finally {
+        upload.disabled = !singleOwner(state)
+      }
+    },'cv-import') : null
+  upload?.prepend(icon('import'))
+  const wrapper = el('div','cove',el('div','cv-head',el('div','cv-top',brand,nav,upload)),status,main,dialog)
   root.replaceChildren(wrapper)
   let state = context.state ?? {}, page = 'home', cleanup, previousFocus, disposed = false, generation = 0
   const mounts = {home,money:mountMoney,invest:mountInvest,
@@ -124,7 +165,9 @@ export function mountShell(root, context) {
       else item.removeAttribute('aria-current')
     }
     wrapper.dataset.page = page
-    if (!singleOwner(state)) {
+    const scoped = singleOwner(state)
+    if (upload) upload.disabled = !scoped
+    if (!scoped) {
       status.textContent = 'Owner mismatch. Reload the ledger.'
       return
     }
@@ -154,6 +197,7 @@ export function mountShell(root, context) {
     const item = button(title,()=>go(name),'')
     item.prepend(icon(name))
     item.dataset.route = name
+    if (name === 'lab') item.setAttribute('aria-label','Strategy Lab')
     nav.append(item)
   }
   function update(next = context.state) {
@@ -162,7 +206,20 @@ export function mountShell(root, context) {
     render()
   }
   render()
-  const unsubscribe = context.subscribe?.(update)
+  // Reports and Lab have their own subscribers. Keep their open forms and
+  // selection intact across same-owner publications. An explicit update()
+  // always remounts, as do sign-out, invalid snapshots and scope changes.
+  function published(next = context.state) {
+    if (disposed) return
+    const owner = s => s?.ownerId ?? s?.ledger?.ownerId ?? s?.reconciliation?.ownerId ?? s?.portfolio?.ownerId
+    if ((page === 'reports' || page === 'lab') && main.firstChild &&
+        owner(next) && owner(next) === owner(state) && singleOwner(next)) {
+      state = next
+      return
+    }
+    update(next)
+  }
+  const unsubscribe = context.subscribe?.(published)
   function destroy() {
     if (disposed) return
     disposed = true
