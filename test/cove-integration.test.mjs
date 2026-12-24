@@ -39,3 +39,22 @@ test('One PDF can have several distinct DBS sections. Never count a second copy.
  assert.deepEqual(await (await send(distinct,'5:0')).json(),{added:0})
  assert.equal((await send([cycle(6,-150)],'5:0')).status,400)
 })
+import {prepareLineage,projectBank} from '../worker/ledger-adapter.mjs'
+test('Owner-verified history preserves codes and stable identity. No inferred matches.',()=>{
+ const packet=statementPacket(),r=packet.rows[0]
+ packet.accounts[0].categories[0].category=r.category='C101'
+ const ctx={packet,docs:[],history:[],versions:[],digest:'1'.repeat(64)}
+ const record={id:'recovered',requestId:'history-v1',body:{aliases:{},issuer:id(9),historicalDecisions:[
+  {target:r.id,snapshot:ctx.digest,alias:r.alias,date:r.date,amount:r.amount,code:r.category,
+   status:r.status,category:'Dining',sourceRef:'proof',approved:true}]}}
+ ctx.versions=prepareLineage(ctx,record)
+ const ledger=projectBank(ctx)
+ assert.equal(ledger.coverage.decisions.recovered,1)
+ assert.equal(ledger.coverage.decisions.coded,1)
+ assert.equal(ledger.rows.find(x=>x.id===r.id).originalCategory,'C101')
+ ctx.history.push({target:r.id,revision:1,category:'Shopping'})
+ assert.equal(projectBank(ctx).rows.find(x=>x.id===r.id).category,'Shopping')
+ const copy=structuredClone(record)
+ copy.body.historicalDecisions[0].target=packet.rows[1].id
+ assert.throws(()=>prepareLineage({...ctx,versions:[]},copy))
+})

@@ -1,3 +1,5 @@
+import {validateIntake} from './worker/ledger-adapter.mjs'
+import {versionStore} from './worker/versions.mjs'
 async function readLedger(env,owner,origin){
  const original=await personal(new Request(origin+'/api/personal'),env,owner,'/api/personal',origin)
  if(!original.ok)return original
@@ -45,13 +47,14 @@ async function finance(req,env,owner,path,origin) {
   // Reject duplicate fields and alternate representations.
   check(JSON.stringify(payload)===t)
  }catch{return invalid()}
- const guard=' FROM personal_imports p WHERE p.owner_hash=? AND p.digest=? AND p.rolled_back_at IS NULL AND (SELECT count(*) FROM finance_sources WHERE owner_hash=p.owner_hash AND snapshot=p.digest)=? AND (SELECT count(*) FROM finance_decisions WHERE owner_hash=p.owner_hash AND snapshot=p.digest)=?'
+ const versions=await versionStore(db,owner,digest).select()
+ const guard=' FROM personal_imports p WHERE p.owner_hash=? AND p.digest=? AND p.rolled_back_at IS NULL AND (SELECT count(*) FROM finance_sources WHERE owner_hash=p.owner_hash AND snapshot=p.digest)=? AND (SELECT count(*) FROM finance_decisions WHERE owner_hash=p.owner_hash AND snapshot=p.digest)=? AND (SELECT count(*) FROM cove_versions v WHERE v.owner_hash=p.owner_hash AND v.snapshot=p.digest)=?'
  let sql
  if(path.endsWith('/decision')){
   let d
   try{d=change(current,history,payload)}catch{return invalid()}
   sql=db.prepare('INSERT INTO finance_decisions SELECT p.owner_hash,p.digest,?,?,?'+guard)
-    .bind(d.target,d.revision,JSON.stringify(d),owner,digest,docs.length,history.length)
+    .bind(d.target,d.revision,JSON.stringify(d),owner,digest,docs.length,history.length,versions.length)
  }else{
   let added
   try{
@@ -71,12 +74,13 @@ async function finance(req,env,owner,path,origin) {
     else{check(x.type||!previousDigests.has(x.digest));added.push(x);index.set(x.id,text)}
    }
    validate(packet,docs.concat(added))
+   validateIntake({...ledger,versions},payload)
   }catch{return invalid()}
   if(!added.length)return send(200,{added:0})
   // One guarded SQL statement commits the complete batch or none of it.
   sql=db.prepare("INSERT INTO finance_sources SELECT p.owner_hash,p.digest,json_extract(j.value,'$.id'),?,j.value"+
     guard.replace('FROM personal_imports p','FROM personal_imports p, json_each(?) j'))
-    .bind(payload.issuer,JSON.stringify(added),owner,digest,docs.length,history.length)
+    .bind(payload.issuer,JSON.stringify(added),owner,digest,docs.length,history.length,versions.length)
  }
  const result=await sql.run()
  return result.meta?.changes>0?send(200,{added:result.meta.changes}):conflict()
