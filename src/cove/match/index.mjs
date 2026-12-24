@@ -49,7 +49,8 @@ function classify(r, docs, decision, rules) {
     if (r.role === 'historical-noncost') label(inherited, 'imported-category')
     else if (r.role === 'unresolved') flag(r, 'confirm-purpose')
     else if (r.role !== 'unknown') label(r.role, 'posting-role')
-  } else if (classified(decision?.category)) label(decision.category, 'owner-category')
+  } else if (decision?.category) label(decision.category, 'owner-category')
+  else if (r.kind==='historical'&&classified(inherited)) label(inherited,'imported-category')
   else if (conflict) flag(r, 'conflicting-evidence')
   else if (fee(r)) label('Fees', 'fee-signal')
   else if (splits.length && r.spendMinor === -r.amountMinor) {

@@ -1,3 +1,4 @@
+import {moneyView} from './worker/money-adapter.mjs'
 import {validateIntake} from './worker/ledger-adapter.mjs'
 import {versionStore} from './worker/versions.mjs'
 async function readLedger(env,owner,origin){
@@ -75,6 +76,7 @@ async function finance(req,env,owner,path,origin) {
    }
    validate(packet,docs.concat(added).filter(x=>!x.replacement))
    validateIntake({...ledger,versions},payload)
+   moneyView({...ledger,versions,docs:docs.concat(added)})
   }catch{return invalid()}
   if(!added.length)return send(200,{added:0})
   // One guarded SQL statement commits the complete batch or none of it.

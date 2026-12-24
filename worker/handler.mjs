@@ -1,3 +1,4 @@
+import {project,prepare} from './worker/projection.mjs'
 import {coveRequest} from './worker/cove.mjs'
 const headers = {
   'Cache-Control':'private, no-store',
@@ -49,7 +50,7 @@ async function handle(req,env) {
   if (owner!==env.PILOT_OWNER_ID_HASH) return denied()
   if (search) return missing()
   if(path==='/mcp'||path==='/api/cove'||path.startsWith('/api/cove/'))
-    return coveRequest(req,env,owner,path,origin,{readLedger,send,denied,invalid,missing,conflict})
+    return coveRequest(req,env,owner,path,origin,{readLedger,send,denied,invalid,missing,conflict,project,prepare})
   if (read && (path==='/' || path==='/personal.html')) return send(200,...assets['/finance.html'])
   if (path==='/api/finance'||path.startsWith('/api/finance/')) return finance(req,env,owner,path,origin)
   if(path.startsWith('/api/personal')){

@@ -84,6 +84,7 @@ export function refunds(rows) {
   const candidates = []
   for (const r of rows) {
     if (r.role !== 'credit' || !has(r, 'refund', 'tax', 'waiver')) continue
+    if (has(r,'cardPayment','payment','funding')) { flag(r,'unlinked-refund'); continue }
     const choices = (debits.get(key(r.currency, r.reference, r.accountId)) ?? []).filter(d =>
       d.date <= r.date && (!has(r, 'tax') || has(d, 'tax')) && (!has(r, 'waiver') || fee(d)) &&
       (!fee(r) || ['fee','late','interest'].some(t => has(d,t) && has(r,t))))
@@ -118,6 +119,10 @@ export function flows(rows, latest) {
       flag(r, 'missing-posting-facts')
       continue
     }
+    if(r.kind==='historical'&&(!r.category||/^(C\d{3}|Unknown|Unclassified)$/.test(r.category))){
+      r.reasons.push('historical-purpose-held')
+      continue
+    }
     r.role = r.amountMinor > 0 ? 'credit' : 'purchase'
     r.spendMinor = Math.max(0, -r.amountMinor)
   }
@@ -128,7 +133,7 @@ export function flows(rows, latest) {
     const purpose = latest.get(r.id)?.purpose
     if (r.kind === 'historical' && ['Income', 'Transfer', 'Savings', 'Investment'].includes(r.category))
       assign(r, 'historical-noncost')
-    else if (movement(r) && !fee(r)) {
+    else if (movement(r) && (!fee(r)||purpose==='funding')) {
       if (purpose === 'funding') assign(r, 'funding')
       else if (purpose !== 'purchase') {
         r.role = 'unresolved'

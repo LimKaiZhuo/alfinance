@@ -312,3 +312,51 @@ test('a credit with mixed signals cannot refund a fee and settle a group bill tw
   assert.deepEqual(row(out,'credit').relatedIds,['fee'])
   assert.equal(out.unmatched.length,1)
 })
+test('Evidence order cannot inflate a shared wallet purchase or settle from a card credit',()=>{
+ const charge=posting('charge',-1200,{signals:['wallet']})
+ const wallet=proof('verified-order','wallet',{items:[{category:'Dining',amountMinor:1200}]})
+ const cardCredit=received('pay',800,{kind:'card'})
+ const a=run([charge,cardCredit],[wallet,bill,settlement('pay',800)])
+ assert.equal(row(a,'charge').spendMinor,400)
+ assert.equal(row(a,'charge').outstandingMinor,800)
+ assert.equal(row(a,'pay').primaryEvidenceId,null)
+ const conflicting=run([posting('x')],[bill,{...bill,id:'different',sourceRef:'other',shareMinor:20}])
+ assert.equal(row(conflicting,'x').spendMinor,null)
+ assert.equal(row(conflicting,'x').outstandingMinor,null)
+})
+test('An unresolved historical purpose never becomes verified spending',()=>{
+ for(const category of [null,'Unclassified','C012','Unknown']){
+  const r=run([posting('old',-100,{kind:'historical',category})]).rows[0]
+  assert.equal(r.spendMinor,null)
+ }
+ const receipt=proof('item','receipt',{category:'Dining'})
+ const original=posting('old',-1200,{kind:'historical',category:'Travel'})
+ assert.equal(run([original],[receipt]).rows[0].category,'Travel')
+ assert.equal(run([posting('x')],[receipt],[decision('x',{category:'Unknown'})]).rows[0].category,'Unknown')
+})
+test('Payment credits cannot refund a purchase on the same reference',()=>{
+ const credit=posting('in',800,{reference:'pay',signals:['refund','payment']})
+ const out=run([posting('charge',-1200,{reference:'pay'}),credit])
+ assert.equal(row(out,'charge').refundedMinor,0)
+})
+test('Approved funding wins over fee labels. Instalment alerts link without creating spend.',()=>{
+ const fund=posting('fund',-1200,{signals:['wallet','fee']})
+ assert.equal(run([fund],[],[decision('fund',{purpose:'funding'})]).rows[0].spendMinor,0)
+ const plan=posting('plan',-1200,{signals:['instalment'],reference:'plan'})
+ const item=proof('order','instalment',{reference:'plan'})
+ const result=run([plan],[item]).rows[0]
+ assert.equal(result.primaryEvidenceId,'order')
+ assert.equal(result.spendMinor,null)
+})
+test('An itemized wallet debit cannot multiply an existing charge with the same reference',()=>{
+ const card=posting('bank',-1200,{reference:'order',description:'Shopee'})
+ const bank=posting('deposit',-1200,{kind:'deposit',signals:['wallet'],reference:'order',accountId:'b'})
+ const doc=proof('w','wallet',{transactionId:'deposit',items:[{category:'Shopping',amountMinor:1200}]})
+ const result=run([bank,card],[doc])
+ assert.equal(row(result,'deposit').spendMinor,null)
+ assert.equal(row(result,'bank').spendMinor,1200)
+ assert.equal(row(result,'deposit').role,'unresolved')
+ const choices=run([posting('a'),posting('b')],[bill])
+ assert.ok(choices.rows.every(r=>r.spendMinor===null))
+ assert.equal(run([card],[proof('email','email',{merchant:'Shopee'})]).rows[0].primaryEvidenceId,null)
+})

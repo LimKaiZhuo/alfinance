@@ -73,3 +73,44 @@ test('Hosted path retains both source sections but counts exactly one cycle afte
  assert.equal(read.rows.filter(r=>r.kind==='card').length,104)
  assert.equal(read.rows.filter(r=>r.kind==='historical').length,2)
 })
+test('Cove reads the actual approved packet and owner-only lineage with source revisions',async t=>{
+ const packet=statementPacket(),r=packet.rows[0]
+ packet.accounts[0].categories[0].category=r.category='C004'
+ const {db,fetch,digest}=localSite(JSON.stringify(packet));t.after(()=>db.close())
+ const get=async()=>{const r=await fetch('/api/cove');assert.equal(r.status,200);return r.json()}
+ const find=v=>v.reconciliation.rows.find(x=>x.id===r.id)
+ const before=await get()
+ assert.equal(find(before).category,'C004');assert.equal(find(before).spendMinor,null)
+ assert.equal(before.portfolio.observations.length,2)
+ const payload={action:'lineage',id:'approved',requestId:'review-one',snapshot:digest,revision:before.revision,
+  body:{issuer:id(9),aliases:{},historicalDecisions:[{snapshot:digest,alias:r.alias,target:r.id,code:r.category,
+   date:r.date,status:r.status,amount:r.amount,category:'Groceries',sourceRef:'approved-entry',approved:true}]}}
+ assert.equal((await fetch('/api/cove/update',payload)).status,200)
+ assert.equal((await fetch('/api/cove/update',payload)).status,409)
+ const after=await get()
+ assert.equal(find(after).category,'Groceries')
+ assert.equal(find(after).spendMinor,-r.amount)
+ assert.equal(after.coverage.decisions.recovered,1)
+ assert.equal(after.coverage.decisions.coded,1)
+ assert.equal((await fetch('/api/cove',null,'0:0',{'oai-authenticated-user-id':'foreign'})).status,403)
+})
+test('Owner session evidence is counted once. Other ingestion paths cannot poison the same revision.',async t=>{
+ const {db,fetch,digest,env}=localSite(JSON.stringify(statementPacket()));t.after(()=>db.close())
+ const worker=(await import('../dist/server/index.js')).default
+ const rpc=async args=> (await (await worker.fetch(new Request('https://owner.example.invalid/mcp',{
+  method:'POST',headers:{'content-type':'application/json','oai-authenticated-user-id':'simulated',
+  'oai-authenticated-user-email':env.PILOT_OWNER},
+  body:JSON.stringify({jsonrpc:'2.0',method:'tools/call',id:3,params:{name:'finance_evidence',arguments:args}})}),env)).json()).result
+ const receipt={id:id(77),type:'receipt',date:'2026-01-05',currency:'SGD',merchant:'Cafe',confidence:'supported'}
+ const batch={schema:1,issuer:id(9),snapshot:digest}
+ const input={id:'upload',snapshot:digest,revision:'0:0:0:0',expected:0,requestId:'evidence-1',
+   evidence:[{...receipt,totalMinor:100,channel:'Receipt',sourceRef:'slip',category:'Dining'}]}
+ assert.equal((await rpc(input)).isError,false)
+ const duplicate=await fetch('/api/finance/import',{...batch,evidence:[{...receipt,total:100}]})
+ assert.equal(duplicate.status,400)
+ assert.equal((await fetch('/api/finance/import',{...batch,statements:[cycle(1)]})).status,200)
+ const after=await (await fetch('/api/cove')).json()
+ const r=after.reconciliation.rows.find(x=>x.id===id(21))
+ assert.equal(r.primaryEvidenceId,id(77));assert.equal(r.category,'Dining')
+ assert.equal(r.spendMinor,100)
+})

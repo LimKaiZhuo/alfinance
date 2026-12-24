@@ -15,7 +15,8 @@ const invoke=(env,path,headers=owner,method='GET')=>worker.fetch(new Request('ht
 
 test('Production artifact contains no sample data, routes, object reader or sample event queries',async()=>{
   const bundle=readFileSync('dist/server/index.js','utf8')
-  assert.doesNotMatch(bundle,/fictional-uob|Juniper Cafe|AF-731|portfolio\(|pilot_events|BUCKET|\/demo|\/api\/state|\/api\/files|\/api\/actions|main\.js/i)
+  assert.doesNotMatch(bundle,/fictional-uob|Juniper Cafe|AF-731|\bportfolio\(|pilot_events|\b(?:env|bindings)\.BUCKET\b|\/demo|\/api\/state|\/api\/files|\/api\/actions|main\.js/i)
+  assert.doesNotMatch(bundle,/BUCKET|syntheticPacket|test-extractor|statementPacket|synthetic-owner/)
   for(const env of [waiting,pinned]) {
     for(const path of oldPaths) assert.equal((await invoke(env,path)).status,404)
     assert.equal((await invoke(env,'/api/actions',owner,'POST')).status,404)
