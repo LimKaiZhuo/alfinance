@@ -27,7 +27,7 @@ test('Production artifact contains no sample data, routes, object reader or samp
       if(env===waiting) {
         assert.match(page,/Awaiting real-data import/)
         assert.doesNotMatch(page,/<script|type="file"/)
-      } else assert.match(page,/personal\.js/)
+      } else assert.match(page,/finance\.js/)
     }
   }
   assert.equal((await invoke({...waiting,APPROVED_SNAPSHOT_SHA256:'0'.repeat(64)},'/')).status,403)
@@ -38,7 +38,7 @@ test('Independent simulated IDs and wrong emails denied before any storage acros
   for (const headers of [{},{...owner,'oai-authenticated-user-id':'another'},
        {...owner,'oai-authenticated-user-email':'other@example.invalid'},
        {'oai-authenticated-user-id':id},{'oai-authenticated-user-email':email}]) {
-    for(const path of [...oldPaths,'/','/personal.html','/personal.js','/snapshot.mjs','/style.css','/seal.svg',
+    for(const path of [...oldPaths,'/api/finance','/api/finance/import','/api/finance/decision','/finance.js','/finance.html','/','/personal.html','/personal.js','/snapshot.mjs','/style.css','/seal.svg',
       '/wash.svg','/birds.svg','/api/personal','/verify-owner','/evidence.js','/api/personal/evidence','/api/personal/check','/api/personal/import','/api/personal/undo']) {
       for(const method of ['GET','POST']) {
         const res=await invoke(env,path,headers,method)

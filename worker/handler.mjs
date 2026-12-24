@@ -3,7 +3,7 @@ const headers = {
   'X-Content-Type-Options':'nosniff',
   'Referrer-Policy':'same-origin',
   'Cross-Origin-Resource-Policy':'same-origin',
-  'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+  'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 }
 function send(status, body, type='application/json') {
   return new Response(typeof body==='object' && !(body instanceof ArrayBuffer) ? JSON.stringify(body):body,
@@ -47,7 +47,13 @@ async function handle(req,env) {
   const owner = await sha(encode('pilot-v1/'+user))
   if (owner!==env.PILOT_OWNER_ID_HASH) return denied()
   if (search) return missing()
-  if (read && path==='/') return send(200,...assets['/personal.html'])
+  if (read && (path==='/' || path==='/personal.html')) return send(200,...assets['/finance.html'])
+  if (path==='/api/finance'||path.startsWith('/api/finance/')) return finance(req,env,owner,path,origin)
+  if(path.startsWith('/api/personal')){
+    if(!read||!env.APPROVED_SNAPSHOT_SHA256)return denied()
+    const row=await env.DB.prepare('SELECT digest FROM personal_imports WHERE owner_hash=? AND rolled_back_at IS NULL').bind(owner).first()
+    if(!row||row.digest!==env.APPROVED_SNAPSHOT_SHA256)return conflict()
+  }
   if (path==='/api/personal/evidence') return evidence(req,env,owner,origin)
   if (path==='/api/personal'||path.startsWith('/api/personal/')) return personal(req,env,owner,path,origin)
   if (read && Object.hasOwn(assets,path)) return send(200,...assets[path])

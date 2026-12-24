@@ -11,6 +11,7 @@ async function personal(req,env,owner,path,origin) {
   if (req.method==='GET' && path==='/api/personal') {
     const row=await active()
     if (!row) return send(200,{ready:/^[a-f0-9]{64}$/.test(approved||'') && !(await retired()),packet:null})
+    if(!approved||row.digest!==approved)return conflict()
     const {results}=await db.prepare(
       'SELECT content FROM personal_chunks WHERE owner_hash=? AND digest=? ORDER BY part'
     ).bind(owner,row.digest).all()

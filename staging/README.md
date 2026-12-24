@@ -2,6 +2,14 @@
 
 This sidecar exercises the statement and evidence rules against a private local SQLite store. It has no production database path, deployment step, bank login, mailbox reader, Drive client or broker writer. The existing Worker remains unchanged.
 
+## Hosted owner release
+
+The Sites Worker reads the existing approved v10 packet in place. The two new tables contain additional sources, including their nested postings, and versioned owner decisions. Links are calculated from validated sources on read. The earlier owner import and evidence references remain intact. The previous release archive can be redeployed with the same owner policy and snapshot pin. Keep the new tables for forward recovery. Never delete or retire the active import to roll back.
+
+Choose **Import private batch** on the signed-in site to add an owner-prepared .afbatch. Direct PDF intake belongs to the local tool. For each subsequent month, the private agent runs staging/pack.py with the verified intake folder, a new .afbatch filename and monthly PDF paths, using pypdf. Receipt evidence uses the same command with a dash and a private JSON stream. The intake folder must remain owner-only, outside Git. Preserve its original identity and the independently verified intake.private.json. The manifest binds the digest, issuer and known deposit aliases, including separately verified replacement accounts. A new identity or unsupported deposit requires explicit verification. Keep original documents and an independent backup. Do not report automated delivery until the separate connector has been proven.
+
+The hosted version displays dated holdings and supports research export in browsers with a secure file picker. Main configuration, new broker statements and detailed strategy research remain local. There is no hosted trading or return estimate.
+
 ## Run privately
 
 Use a trusted single-user Linux desktop with a private, encrypted home directory, Python 3.11+, Poppler (pdftotext) and a browser. The v10 validator also needs Node 24+. Run from the checkout or the unpacked staging bundle. The loopback browser session uses an ephemeral bearer delivered through an owner-only launcher. Stop with Ctrl+C and reopen after a page reload.

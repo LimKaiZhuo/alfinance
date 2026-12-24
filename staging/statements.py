@@ -70,7 +70,7 @@ def row(key,date,amount,label,lines):
     for name,pattern in [
         ('tax',r'\bIRAS\b|INLAND REVENUE'),('paynow',r'PAYNOW'),('wallet',r'PAYLAH|GRABPAY|SHOPEEPAY'),
         ('instalment',r'PAYLATER|INSTALMENT|INSTALLMENT'),('payment',r'GIRO PAYMENT|PAYMT THRU|UOB CARDS|CARD PAYMENT'),
-        ('interest',r'\bINTERESTS?\b'),('late',r'LATE (?:CHARGE|FEE)'),('fee',r'SERVICE CHARGE|SERVICE FEE|ANNUAL FEE'),
+        ('cardPayment',r'UOB CARDS|CREDIT CARD PAYMENT|PAYMT THRU'),('interest',r'\bINTERESTS?\b'),('late',r'LATE (?:CHARGE|FEE)'),('fee',r'SERVICE CHARGE|SERVICE FEE|ANNUAL FEE'),
         ('refund',r'REFUND|REVERSAL|WAIVER|^CR (INTEREST|LATE)'),('premium',r'\bINSURANCE\b'),
         ('transfer',r'FUND TRANSFER|BALANCE TRANSFER|TRANSFER (?:TO|FROM)')]:
         if re.search(pattern,detail,re.I):signals.append(name)
