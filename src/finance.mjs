@@ -62,11 +62,30 @@ export function financeModel() {
  }
  function validate(base,docs){
   const ids=new Set(),cycles=new Map(),aliases=new Map(),coverage=[]
+  const files=new Map()
   const seen=v=>{check(!ids.has(v));ids.add(v)}
   for(const x of docs){
    seen(x.id)
    if(x.type){validateProof(x);continue}
    validateStatement(x,base)
+   // A DBS deposit PDF can contain several account/currency sections.
+   // Hold indistinguishable sections for a source check instead of double-booking.
+   const file=files.get(x.digest)
+   const fingerprint=()=>JSON.stringify([x.currency,x.opening,x.closing,x.rows.map(
+    r=>JSON.stringify([r.date,r.amount,r.ref,r.description,[...r.signals].sort()])
+   ).sort()])
+   if(file){
+    const first=file.first
+    check(first.bank==='DBS'&&x.bank==='DBS'&&first.kind==='deposit'&&x.kind==='deposit')
+    check(x.start===first.start&&x.end===first.end&&x.start===x.end.slice(0,7)+'-01'&&
+     new Date(Date.parse(x.end)+86400000).getUTCDate()===1)
+    check(!file.accounts.has(x.account))
+    file.accounts.add(x.account)
+    if(x.rows.length){
+     const section=fingerprint()
+     check(!file.sections.has(section));file.sections.add(section)
+    }
+   }else files.set(x.digest,{first:x,accounts:new Set([x.account]),sections:new Set(x.rows.length?[fingerprint()]:[])})
    for(const r of x.rows)seen(r.id)
    if(x.history&&x.history!=='new'){
     check(!aliases.has(x.history)||aliases.get(x.history)===x.account)
@@ -204,7 +223,8 @@ export function financeModel() {
    const items=proof.filter(x=>x.items?.length).map(x=>x.items)
    const flags=[],needs=[]
    if(ambiguous.has(r.id))needs.push('Conflicting credits · allocation held')
-   let category=historic&&r.category!=='Unclassified'&&!/^C\d{3}$/.test(r.category)?r.category:'Unknown'
+   const coded=historic&&/^C\d{3}$/.test(r.category)
+   let category=historic&&r.category!=='Unclassified'?r.category:'Unknown'
    let reason=historic?'Imported label':'Needs evidence',out=Math.max(-r.amount,0),outstanding=0,parts=[]
    const nonCost=historic&&['Transfer','Income','Savings','Investment'].includes(category)
    const fee=out&&tags(r,'fee','late','interest')?out:0
@@ -217,6 +237,10 @@ export function financeModel() {
    }else if(safe(r)&&rules.get(key(r))?.size===1){category=[...rules.get(key(r))][0];reason='Approved merchant rule'}
    if(d.category&&!nonCost){category=d.category;parts=[];reason='Your correction'}
    if(nonCost)out=0
+   if(coded&&!d.category){
+    reason='KZ category code · meaning unverified'
+    out=null
+   }
    if(roles.has(r.id)){category=roles.get(r.id);reason='Matched postings';out=0;parts=[]}
    else if(tags(r,'wallet','transfer','payment','instalment','paynow')){
     if(d.purpose==='funding'){category='Funding';reason='Your confirmation';out=0;parts=[]}
@@ -249,6 +273,7 @@ export function financeModel() {
    if(d.expected===true)flags.length=0
    if(d.expected===false)flags.push('Owner flagged')
    return {id:r.id,period:r.period,bank:r.bank,kind:r.kind,currency:r.currency,amount:r.amount,date:r.date,category,reason,
+    ...(historic?{original:{alias:r.alias,status:r.status,category:r.category}}:{}),
     label:r.description,security:!!flags.length,flags:flags.concat(needs),revision:d.revision||0,canRemember:safe(r)&&!parts.length,
     items:parts,feeCharge:fee,spend:out,outstanding,evidence:links,purchase:r.purchase,foreign:r.foreign}
   }).reverse()

@@ -1,0 +1,41 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {statementPacket} from './synthetic-packet.mjs'
+import {localSite} from './finance-site.mjs'
+const id=n=>String(n).padStart(32,'0')
+const cycle=(n,amount=-100)=>({
+ id:id(n),bank:'DBS',kind:'deposit',currency:'SGD',account:id(n+10),digest:'a'.repeat(64),
+ start:'2026-01-01',end:'2026-01-31',opening:200,closing:200+amount,
+ rows:amount?[{id:id(n+20),description:'Cafe',date:'2026-01-05',ref:'',amount,signals:[]}]:[]
+})
+test('A coded historical transaction survives owner edits, undo and fresh reads',async t=>{
+ const packet=statementPacket(),original=packet.rows[0]
+ original.category=packet.accounts[0].categories[0].category='C003'
+ const {fetch,db}=localSite(JSON.stringify(packet)); t.after(()=>db.close())
+ const read=async()=> (await (await fetch('/api/finance')).json()).rows.find(x=>x.id===original.id)
+ const first=await read()
+ assert.equal(first.category,'C003')
+ assert.equal(first.spend,null)
+ assert.deepEqual(first.original,{category:'C003',alias:original.alias,status:original.status})
+ const change=(revision,action,fields)=>fetch('/api/finance/decision',{rid:original.id,revision,action,...fields},'0:'+revision)
+ assert.equal((await change(0,'categorise',{category:'Dining'})).status,200)
+ assert.equal((await read()).category,'Dining')
+ assert.equal((await read()).original.category,'C003')
+ assert.equal((await change(1,'undo')).status,200)
+ assert.equal((await read()).category,'C003')
+})
+test('One PDF can have several distinct DBS sections. Never count a second copy.',async t=>{
+ const {fetch,db,digest}=localSite(JSON.stringify(statementPacket())); t.after(()=>db.close())
+ const send=(statements,revision='0:0')=>fetch('/api/finance/import',{issuer:id(9),snapshot:digest,schema:1,statements},revision)
+ const card=n=>({...cycle(n),bank:'UOB',kind:'card',start:null,replacement:false,
+  rows:cycle(n).rows.map(x=>({...x,purchase:x.date}))})
+ for(const batch of [[card(1),card(2)],[cycle(1),cycle(2)],[cycle(1),card(2)],
+  [cycle(1),{...cycle(2,-120),end:'2026-01-30'}]]){
+   assert.equal((await send(batch)).status,400)
+   assert.equal(db.prepare('SELECT COUNT(*) n FROM finance_sources').get().n,0)
+ }
+ const distinct=[cycle(1),cycle(2,-120),cycle(3,0),cycle(4,0),{...cycle(5),currency:'USD'}]
+ assert.deepEqual(await (await send(distinct)).json(),{added:5})
+ assert.deepEqual(await (await send(distinct,'5:0')).json(),{added:0})
+ assert.equal((await send([cycle(6,-150)],'5:0')).status,400)
+})
