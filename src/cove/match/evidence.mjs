@@ -11,6 +11,8 @@ function compatible(e, r, mirror) {
     (!e.bank || e.bank === leg.bank) && (!e.transactionId || e.transactionId === leg.id)
   if ((!scope(r) && !scope(mirror)) || e.reference && e.reference !== r.reference ||
       r.flags.includes('ambiguous-transfer') || r.role === 'wallet-mirror') return false
+  // Do not acknowledge an evidence link against a quarantined posting.
+  if (r.legacy && (r.role === 'unknown' || r.legacy.state !== 'accepted')) return false
   if (e.type === 'settlement') return r.kind==='deposit' && r.role === 'credit' && !fee(r)
     && has(r, 'transfer', 'paynow') && !has(r, 'tax', 'refund', 'waiver', 'payment', 'wallet', 'cardPayment', 'funding', 'instalment')
   if (e.type === 'waiver') return r.amountMinor > 0 && fee(r) && has(r, 'refund', 'waiver')

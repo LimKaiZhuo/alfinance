@@ -1,3 +1,5 @@
+import { checkHistory } from './history.mjs'
+
 // The caller authenticates the session and supplies a single owner's snapshot.
 // Explicit owner mismatches and ambiguous identities fail the whole projection.
 export const text = x => typeof x === 'string' && x.trim().length > 0
@@ -103,6 +105,7 @@ export function inputs({ledger, evidence = [], decisions = [], mappings = []}) {
     }
     check(typeof r.description === 'string' && (!r.reference || text(r.reference))
       && (r.accountId == null || text(r.accountId)) && Array.isArray(r.signals) && r.signals.every(text), 'posting')
+    checkHistory(r)
     return r
   }))
   const proofs = unique(evidence.map(e => proof(e, ownerId)))

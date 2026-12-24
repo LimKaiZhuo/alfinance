@@ -1,11 +1,12 @@
+import { historicalCategory } from './history.mjs'
 import { compare, group, has, inputs, key, norm, text } from './input.mjs'
 import { complete, fee, flag, flows, refunds, reimburse } from './flows.mjs'
 import { describeEvidence, match, merchant } from './evidence.mjs'
 
-const reusable = r => r.role === 'purchase' && !!r.accountId && !r.signals.length && merchant(r.description)
+const reusable = r => r.role === 'purchase' && !!r.accountId && !r.legacy && !r.signals.length && merchant(r.description)
   && !/PAYPAL|SHOPEE|AMAZON|GRAB|APPLE|GOOGLE|MARKET|MART|PAYNOW/.test(norm(r.description))
 const ruleKey = (r, name) => key(r.accountId, r.currency, norm(name))
-const classified = c => text(c) && !['Unknown','Unclassified'].includes(c)
+const classified = c => text(c) && !/^(?:C\d{3}|Unknown|Unclassified|Split pending)$/i.test(c.trim())
 
 function mappingsFor(input) {
   const rules = new Map(input.rules.map(m => [m.id, m]))
@@ -29,7 +30,7 @@ function mappingsFor(input) {
 }
 
 function classify(r, docs, decision, rules) {
-  const inherited = r.category
+  const inherited = r.kind === 'historical' ? historicalCategory(r, decision) : r.category
   r.items = []
   r.category = null
   r.mappingIds = []
@@ -45,12 +46,19 @@ function classify(r, docs, decision, rules) {
     r.category = category
     r.reasons.push(reason)
   }
-  if (r.role !== 'purchase') {
-    if (r.role === 'historical-noncost') label(inherited, 'imported-category')
-    else if (r.role === 'unresolved') flag(r, 'confirm-purpose')
-    else if (r.role !== 'unknown') label(r.role, 'posting-role')
+  if (r.kind === 'historical') {
+    // An owner correction can change the category without retyping the cash
+    // movement. Never leak draft labels through evidence or remembered rules.
+    label(inherited, decision?.category ? 'owner-category' :
+      r.legacy && r.legacy.state !== 'accepted' ? 'history-' + r.legacy.state :
+      r.reason === 'recovered' ? 'recovered' : classified(inherited) ? 'imported-category' :
+      r.reason ?? 'unclassified')
+    if (r.legacy?.state === 'accepted') r.reasons.push(r.legacy.source, r.legacy.flow ?? 'flow-unconfirmed')
+  } else if (r.role !== 'purchase') {
+    if (r.role === 'unresolved') flag(r, 'confirm-purpose')
+    if (decision?.category) label(decision.category, 'owner-category')
+    else if (!['unknown','unresolved'].includes(r.role)) label(r.role, 'posting-role')
   } else if (decision?.category) label(decision.category, 'owner-category')
-  else if (r.kind==='historical'&&classified(inherited)) label(inherited,'imported-category')
   else if (conflict) flag(r, 'conflicting-evidence')
   else if (fee(r)) label('Fees', 'fee-signal')
   else if (splits.length && r.spendMinor === -r.amountMinor) {
@@ -95,7 +103,7 @@ function anomalies(rows, latest) {
   }
 }
 
-const urgent = new Set(['owner-flagged', 'excess-reimbursement', 'excess-refund', 'group-refund',
+const urgent = new Set(['historical-sign-conflict','owner-history-conflict','owner-flagged', 'excess-reimbursement', 'excess-refund', 'group-refund',
   'possible-repeat', 'missing-posting-facts', 'conflicting-evidence', 'ambiguous-transfer'])
 const advisory = new Set(['fee-charge', 'amount-spike', 'unclassified-items'])
 const priority = code => urgent.has(code) ? 1 : advisory.has(code) ? 3 : 2

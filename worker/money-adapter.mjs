@@ -36,26 +36,6 @@ export function moneyView(ctx){
  const decisions=ctx.history.map(x=>({...x,ownerId:ledger.ownerId,sourceRef:x.target+'-'+x.revision}))
  const rows=ledger.rows.map(r=>({...r,sourceRef:r.sourceRefs[0]}))
  const reconciliation=reconcile({ledger:{...ledger,rows},evidence,decisions})
- const byId=new Map(ledger.rows.map(x=>[x.id,x]))
- for(const r of reconciliation.rows){
-  if(r.kind!=='historical')continue
-  const original=r.originalCategory
-  const effective=byId.get(r.id)
-  // Never use opaque codes as merchant evidence or infer an approved purpose.
-  if(effective.category){
-   r.category=effective.category
-   r.reasons.push(effective.reason)
-   if(effective.decisions.at(-1)?.category&&['Income','Transfer','Savings','Investment'].includes(original)){
-    r.spendMinor=null
-    r.reasons.push('owner-history-conflict')
-   }
-  }else if(/^C\d{3}$/.test(original)||effective.historyConflict||effective.reason==='unapproved-history'){
-   r.category=original
-   r.spendMinor=null
-   r.confidence='unconfirmed'
-   r.reasons.push(effective.reason)
-  }
- }
  const byProof=new Map(evidence.map(x=>[x.id,x]))
  const marketRows=reconciliation.rows.map(r=>{
   const proof=r.evidence.some(x=>x.provenance?.channel==='Shopee'&&['transaction-id','reference'].includes(x.basis))
