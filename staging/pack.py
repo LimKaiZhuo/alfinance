@@ -2,15 +2,18 @@
 from pathlib import Path
 import hashlib, json, os, sys, re
 from store import consolidate, encode
-from statements import parse, token, text_from_pdf, require, Check
+from statements import parse, token, require
+from controls import audit, read_verified
 
 def package(key, texts, pin, known):
     require(len(key)==32 and re.fullmatch('[0-9a-f]{64}',pin),'private source identity')
     sources={}
     for text in texts:
-        for source in parse(text,key):
+        sections=read_verified(text,key) if isinstance(text,bytes) else parse(text,key)
+        for source in sections:
             require(sources.get(source['id'],source)==source,'statement conflict')
             sources[source['id']]=source
+    require(not audit(list(sources.values()))["quarantinedAccounts"],"source continuity hold")
     current,covered=consolidate(list(sources.values()))
     # The server needs both sections to verify a transferred balance.
     current = [*current, *(old for old, successor in covered)]
@@ -73,8 +76,7 @@ if __name__=='__main__':
                 require(path.stat().st_size<=16000000,'file size')
                 import logging
                 logging.getLogger('pypdf').setLevel(logging.ERROR)
-                from pypdf import PdfReader
-                return '\n'.join(page.extract_text() for page in PdfReader(path).pages)
+                return path.read_bytes()
             require(path.suffix.lower()=='.txt','statement type')
             return path.read_text(encoding='utf8')
         if files==['-']:

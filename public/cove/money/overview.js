@@ -73,7 +73,7 @@ export function overview(root,ui,data,month,period,filters,inspect,show,details)
    const type=name+(kind==='card'?' · Credit card':' · Deposit / debit')
    if(!list.length&&!past.length)box.append(row(type,'No file',period))
    for(const s of list){
-    const hits=month.filter(e=>e.row.sourceRefs.some(r=>r.sourceId===s.id))
+    const hits=month.filter(e=>e.original.sourceRefs.some(r=>r.sourceId===s.id))
     box.append(button(row(type,s.count+' posted', (s.start?s.start+' – ':'Through ')+s.end+' · '+money(s.opening,s.currency)+' → '+money(s.closing,s.currency)),
      ()=>inspect(type,hits),'cv-link'))
    }
@@ -90,7 +90,7 @@ export function overview(root,ui,data,month,period,filters,inspect,show,details)
    row('Historical records',String(audit.historical),'All periods'),
    row('KZ labels before',String(audit.original.named),audit.original.coded+' coded separately'),
    row('Named after review',String(audit.current.named),audit.current.coded+' codes awaiting a verified mapping'),
-   row('Historical decisions',String(ui.state.coverage.decisions.recovered),'Restored by stable ID'),
+   row('Historical decisions',String(audit.restored?.confirmed??ui.state.coverage.decisions.recovered),audit.restored?.total?audit.restored.unresolved+' without approval':'Restored by stable ID'),
    row('All classified purchases',audit.classified+' / '+audit.purchases),
    row('Personal cost on hold',String(audit.held),'Excluded from confirmed spend'),
    button('See purchases',()=>inspect('Purchases',purchases)))
@@ -105,7 +105,8 @@ export function overview(root,ui,data,month,period,filters,inspect,show,details)
   bands(purchases,inspect),note('One path per purchase. Tap a match to see why.'))
  const footer=el('div','cv-bottom')
  const present=new Set(bank.map(s=>s.bank+s.kind))
- const gapsLabel=archive.length&&!bank.length?'Historical deposits':present.size+' of 4 source types'
+ for(const account of archive)present.add(account.bank+'deposit')
+ const gapsLabel=present.size+' of 4 source types'
  footer.append(button(row(gapsLabel,'›',bank.length+' statements · '+archive.length+' archive accounts'),sources,'cv-link'))
  if(review.length){
   const a=review[0]

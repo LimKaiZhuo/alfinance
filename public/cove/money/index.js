@@ -13,10 +13,13 @@ function detail(entry, ui, data) {
   const basis = list(r.reasons).findLast(x=>['manual','owner-category','recovered','approved-mapping',
     'evidence-category','imported-category','balanced-items','fee-signal','premium-signal','posting-role'].includes(x))
   const reason = list(r.reasons).map(readable).join(' · ') || r.reason
-  const type={deposit:'Deposit / debit',card:'Credit card',historical:'KZ history'}[r.kind]
+  const legacy=entry.original?.legacy
+  const type=legacy?(legacy.kind==='card'?'KZ credit card':'KZ deposit'):{deposit:'Deposit / debit',card:'Credit card',historical:'KZ history'}[r.kind]
   const box = el('div','cv-detail',row([entry.bank,type].filter(Boolean).join(' · '),amount(entry),r.date),
     row('Category',r.category??'Unknown',basis?readable(basis):r.category?null:reason))
-  const cycle=ui.state.coverage?.cycles?.find(x=>x.id===r.sourceRefs?.[0]?.sourceId)
+  if(legacy)box.append(row('Flow',legacy.flow?.replaceAll('_',' ')??'Unconfirmed',
+    legacy.source?(legacy.source==='human_review'?'KZ review':'KZ accepted rule')+' · Revision '+legacy.revision:legacy.state))
+  const cycle=ui.state.coverage?.cycles?.find(x=>x.id===entry.original?.sourceRefs?.[0]?.sourceId)
   if(cycle)box.append(row('Statement through',cycle.end))
   for (const [label,key] of [['Personal spend','spend'],['Outstanding','outstanding'],['Refunded','refunded']]) {
     const value = Object.hasOwn(r,key+'Minor') ? r[key+'Minor'] : r[key]

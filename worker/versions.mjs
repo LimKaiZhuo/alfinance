@@ -39,6 +39,10 @@ export function versionStore(db,owner,snapshot){
     typeof artifact!=='string'||!/^[A-Za-z0-9][A-Za-z0-9:._-]{0,159}$/.test(artifact)||
     typeof requestId!=='string'||!/^[A-Za-z0-9:_-]{8,128}$/.test(requestId)||
     !Number.isSafeInteger(expected)||expected<0||!body||body.constructor!==Object)throw Error('Invalid record')
+   if(artifact.startsWith('kz-archive:')||requestId.startsWith('kz:')||requestId.startsWith('stop:')||
+       'archivePage'in body||'archiveSuspended'in body){
+    if(kind!=='lineage'||!artifact.startsWith('kz-archive:')||!(body.archivePage||body.archiveSuspended))throw Error('Reserved archive record')
+   }
    const hash=commandHash??await digest(JSON.stringify([kind,artifact,expected,body]))
    const prior=requests.get(requestId)
    if(prior){

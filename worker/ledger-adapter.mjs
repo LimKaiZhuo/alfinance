@@ -1,3 +1,4 @@
+import {archiveOf} from './recovery.mjs'
 import {projectLedger,planImport} from '../src/cove/ledger/index.mjs'
 import {day,label as reportLabel} from '../public/cove/reports/validation.js'
 import {check,fields,dayGap,token} from '../src/cove/ledger/statements.mjs'
@@ -6,7 +7,7 @@ export function ledgerInput({packet,docs,history,versions,digest,issuer}){
  const aliases={},historicalDecisions=[]
  const lineage=versions.filter(r=>r.kind==='lineage')
  for(const {body} of lineage){
-  fields(body,'aliases issuer historicalDecisions coverage')
+  fields(body,'aliases issuer historicalDecisions coverage archivePage archiveSuspended')
   check(/^[0-9a-f]{32}$/.test(body.issuer)&&(!issuer||body.issuer===issuer))
   issuer=body.issuer
   check(body.aliases?.constructor===Object&&Array.isArray(body.historicalDecisions))
@@ -20,7 +21,8 @@ export function ledgerInput({packet,docs,history,versions,digest,issuer}){
    historicalDecisions.push({...d,ownerId})
   }
  }
- return {ownerId,snapshot:digest,issuer:issuer??'unassigned',packet,revision:docs.length+history.length+lineage.length,
+ const saved=archiveOf(lineage)
+ return {...(saved&&!saved.suspended?{archive:JSON.parse(saved.text)}:{}),ownerId,snapshot:digest,issuer:issuer??'unassigned',packet,revision:docs.length+history.length+lineage.length,
   statements:docs.filter(d=>!d.type),decisions:history,aliases,historicalDecisions}
 }
 export function projectBank(ctx){return projectLedger(ledgerInput(ctx))}
@@ -33,6 +35,7 @@ export function validateIntake(ctx,batch){
  check(plan.ok&&plan.regression.changed.length===0)
 }
 export function prepareLineage(ctx,{id,requestId,body}){
+ fields(body,'aliases issuer historicalDecisions coverage')
  check(/^[a-zA-Z0-9_-]{1,96}$/.test(id)&&!ctx.versions.some(x=>x.kind==='lineage'&&x.artifact===id))
  const next={kind:'lineage',expected:0,requestId,artifact:id,body}
  const nextCtx={...ctx,versions:[...ctx.versions,next]}
@@ -56,7 +59,7 @@ function uniqueIds(list,min=1){
  return new Set(list)
 }
 export function validateCoverage(ctx,ledger,coverage){
- fields(coverage,'approved sourceRef currency start end expectedAccounts statementIds cardStarts shopee')
+ fields(coverage,'approved sourceRef currency start end expectedAccounts statementIds cardStarts shopee retiredCards')
  const {approved,sourceRef,currency,start,end,expectedAccounts,statementIds,cardStarts=[]}=coverage
  check(approved===true&&token(sourceRef)&&currency==='SGD')
  check(day(start)&&day(end)&&start<=end&&dayGap(end,start)<3660)
@@ -74,9 +77,18 @@ export function validateCoverage(ctx,ledger,coverage){
   check(ids.has(item.id)&&day(item.start)&&!starts.has(item.id))
   starts.set(item.id,item.start)
  }
+ const retired=new Set()
+ for(const proof of coverage.retiredCards??[]){
+  fields(proof,'account sourceRef through')
+  check(token(proof.account)&&token(proof.sourceRef)&&day(proof.through)&&proof.through<start&&
+   !accounts.has(proof.account)&&!retired.has(proof.account))
+  const old=ledger.statements.filter(s=>s.account===proof.account)
+  check(old.length>0&&old.every(s=>s.historical&&s.kind==='card'&&s.end<=proof.through)&&old.some(s=>s.end===proof.through))
+  retired.add(proof.account)
+ }
  const cycles=new Map(),selected=new Set(),priorCard=new Map()
  for(const s of ledger.statements){
-  if(s.currency!==currency)continue
+  if(s.currency!==currency||retired.has(s.account))continue
   check(accounts.has(s.account))
   if(!ids.has(s.id)){
    check(s.end<start||s.end>end)

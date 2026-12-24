@@ -1,3 +1,4 @@
+import {restoreArchive} from './archive.mjs'
 import {inspectPacket} from '../../snapshot.mjs'
 import {Hold, check, compare, digest, fields, normalize, reconcile, token} from './statements.mjs'
 import {classify} from './history.mjs'
@@ -11,7 +12,7 @@ function freeze(value) {
 }
 
 function context(input) {
-  fields(input, 'ownerId issuer snapshot revision packet aliases statements decisions historicalDecisions')
+  fields(input, 'ownerId issuer snapshot revision packet aliases statements decisions historicalDecisions archive')
   const state = structuredClone({revision:0, packet:null, aliases:{}, statements:[], decisions:[], historicalDecisions:[], ...input})
   check(token(state.ownerId) && token(state.issuer) && digest(state.snapshot), 'owner-scope')
   check(Number.isSafeInteger(state.revision) && state.revision >= 0, 'revision')
@@ -74,6 +75,12 @@ function project(state, statements) {
     missing:{description:'minimized-snapshot', purchase:'deposit', foreign:'deposit', ref:'minimized-snapshot', running:'minimized-snapshot'},
     provenance, sourceRefs:[{sourceId:snapshot, rowId:r.id}]
   }))
+  const archive=restoreArchive(state,rows,statements,provenance)
+  const prior=archive.at(-1)
+  if(prior){
+    const next=active.filter(x=>x.bank==='UOB'&&x.kind==='card').sort((a,b)=>compare(a.end,b.end))[0]
+    if(next)gaps.push({bank:'UOB',previousEnd:prior.end,next:next.id,reason:'verify-card-continuation'})
+  }
   for (const s of active) {
     for (const r of s.rows) {
       const missing = {originalCategory:'statement', status:'statement'}
@@ -85,10 +92,12 @@ function project(state, statements) {
   }
   rows.sort((a,b) => compare(a.date,b.date) || compare(a.id,b.id))
   const decisions = classify(state, rows)
+  const historyCount=past.length+(state.archive?.controls.card??0)
   const controls = active.map(({rows, ...s}) => ({...s, provenance,
     ...(s.start === null ? {startReason:'card-statement-date-only'} : {}),
     ...(s.history === null ? {historyReason:'no-legacy-link'} : {})}))
-  const coverage = {historicalRows:past.length, statementRows:rows.length - past.length,
+  controls.push(...archive)
+  const coverage = {historicalRows:historyCount, statementRows:rows.length - historyCount,
     activeStatements:active.length, excludedPostings:covered.reduce((n,c) => n + c.excluded, 0),
     rows:rows.length, gaps, decisions, accounts:accounts.map(({categories, ...account}) => account),
     cycles:controls.map(({id,account,bank,kind,currency,start,end,count,opening,closing,credits,debits,checkedRunning}) =>

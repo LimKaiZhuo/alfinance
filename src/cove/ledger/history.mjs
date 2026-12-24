@@ -53,6 +53,7 @@ export function classify(input, rows) {
     const accepted = candidates.filter(c => c.approved)
     const original = row.originalCategory
     const imported = readable(original)
+    if(row.legacy)check(!candidates.length,'archive-journal-conflict')
     const conflict = accepted.length > 1 || (imported && accepted.some(d => d.category !== original))
     row.decisions = manual
     row.revision = latest?.revision ?? 0
@@ -66,6 +67,10 @@ export function classify(input, rows) {
       row.category = latest.category
       row.reason = 'manual'
       counts.manual++
+    } else if (row.legacy?.category) {
+      row.category = row.legacy.category
+      row.reason = 'recovered'
+      counts.recovered++
     } else if (imported) {
       row.category = original
       row.reason = 'imported'

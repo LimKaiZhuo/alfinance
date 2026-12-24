@@ -197,7 +197,8 @@ export function reconcile(statements, accounts, aliases) {
         check(card ? cycle.end.slice(0,7) !== prior.end.slice(0,7) : cycle.start > prior.end, 'cycle-overlap')
         if (dayGap(cycle.start ?? cycle.end, prior.end) > (card ? 40 : 1)) {
           gaps.push({account:cycle.account, previousEnd:prior.end, next:cycle.id, reason:'missing-cycle'})
-        } else check(cycle.opening === prior.closing, 'balance-discontinuity')
+        }
+        check(cycle.opening === prior.closing, 'balance-discontinuity')
       }
       const keys = cycle.rows.map(signature)
       check(!keys.some(k => postings.has(k)), 'cross-cycle-duplicate')

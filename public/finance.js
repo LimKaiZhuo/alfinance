@@ -56,6 +56,10 @@ apply.onclick=async()=>{
   const data=JSON.parse(await doc.text())
   let receipt
   if(doc.name.endsWith('.afbatch'))receipt=await request('/api/finance/import',data)
+  else if(doc.name.endsWith('.afstage')&&data.snapshot===state.snapshot&&data.action==='restore')
+   receipt=await update('restore',{body:data.body})
+  else if(doc.name.endsWith('.afstage')&&data.snapshot===state.snapshot&&data.action==='suspend-restore')
+   receipt=await update('suspend-restore',{pin:data.pin})
   else if(doc.name.endsWith('.afstage')&&['lineage','broker'].includes(data.action)&&data.snapshot===state.snapshot)
    receipt=await update(data.action,{id:data.id,body:data.body,requestId:data.requestId})
   else throw Error()

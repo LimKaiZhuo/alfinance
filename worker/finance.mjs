@@ -1,3 +1,4 @@
+import {checkArchive} from './worker/recovery.mjs'
 import {moneyView} from './worker/money-adapter.mjs'
 import {validateIntake} from './worker/ledger-adapter.mjs'
 import {revisionOf,versionStore} from './worker/versions.mjs'
@@ -50,13 +51,20 @@ async function finance(req,env,owner,path,origin) {
   check(JSON.stringify(payload)===t)
  }catch{return invalid()}
  const versions=await versionStore(db,owner,digest).select()
+ if(!await checkArchive(versions,env.COVE_HISTORY_SHA256))return conflict()
  const seen=req.headers.get('x-cove-revision')
  if((seen!==null||versions.length)&&seen!==revisionOf(docs,history,versions).revision)return conflict()
  const guard=' FROM personal_imports p WHERE p.owner_hash=? AND p.digest=? AND p.rolled_back_at IS NULL AND (SELECT count(*) FROM finance_sources WHERE owner_hash=p.owner_hash AND snapshot=p.digest)=? AND (SELECT count(*) FROM finance_decisions WHERE owner_hash=p.owner_hash AND snapshot=p.digest)=? AND (SELECT count(*) FROM cove_versions v WHERE v.owner_hash=p.owner_hash AND v.snapshot=p.digest)=?'
  let sql
  if(path.endsWith('/decision')){
   let d
-  try{d=change(current,history,payload);moneyView({...ledger,versions,history:[...history,d]})}catch{return invalid()}
+  try{
+   const restored=versions.some(v=>v.body.archivePage)&&moneyView({...ledger,versions}).reconciliation.rows
+    .find(r=>r.id===payload.rid&&r.legacy)
+   if(restored&&payload.action==='categorise')check(restored.role==='purchase'&&!payload.remember)
+   d=change(restored?{rows:[{...restored,amount:restored.amountMinor,canRemember:false}]}:current,history,payload)
+   moneyView({...ledger,versions,history:[...history,d]})
+  }catch{return invalid()}
   sql=db.prepare('INSERT INTO finance_decisions SELECT p.owner_hash,p.digest,?,?,?'+guard)
     .bind(d.target,d.revision,JSON.stringify(d),owner,digest,docs.length,history.length,versions.length)
  }else{

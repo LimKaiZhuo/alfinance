@@ -1,3 +1,4 @@
+import {checkArchive,archivePages,suspendArchive} from './recovery.mjs'
 import {review} from './review.mjs'
 import {digest,revisionOf,versionStore} from './versions.mjs'
 import {privateTools,readBody} from './private-tools.mjs'
@@ -15,6 +16,7 @@ export async function coveRequest(req,env,owner,path,origin,{readLedger,send,den
   if(ledger instanceof Response)return ledger
   const snapshot=ledger.digest,store=versionStore(env.DB,owner,snapshot)
   const versions=await store.select()
+  if(!await checkArchive(versions,env.COVE_HISTORY_SHA256))return conflict()
   const {revision,input}=revisionOf(ledger.docs,ledger.history,versions)
   if(!await store.unchanged(revision))return conflict()
   const ctx={...ledger,versions,revision,input,snapshot,now:new Date().toISOString()}
@@ -22,7 +24,7 @@ export async function coveRequest(req,env,owner,path,origin,{readLedger,send,den
    const {coverage,reconciliation}=project(ctx)
    return send(200,{revision,snapshot,coverage:coverage.audit,matched:reconciliation.rows.filter(r=>r.primaryEvidenceId).length,
     unlinked:reconciliation.unmatched.length,exceptions:reconciliation.exceptions.length,statements:ledger.docs.filter(x=>!x.type).length,
-    evidence:ledger.docs.filter(x=>x.type).length+versions.reduce((a,v)=>a+(v.kind==='evidence'?v.body.evidence.length:0),0),historical:ledger.packet.rows.length,
+    evidence:ledger.docs.filter(x=>x.type).length+versions.reduce((a,v)=>a+(v.kind==='evidence'?v.body.evidence.length:0),0),historical:coverage.audit.historical,
     decisions:ledger.history.length,versions:versions.map(({artifact,version,kind})=>({artifact,version,kind}))})
   }
   if(action==='finance_review'){
@@ -45,6 +47,26 @@ export async function coveRequest(req,env,owner,path,origin,{readLedger,send,den
    }
   }
   if(args.revision!==revision)return conflict()
+  if(['restore','suspend-restore'].includes(action)&&!isTool){
+   let pages
+   try{
+    pages=action==='restore'?await archivePages(ctx,args,env.COVE_HISTORY_SHA256):suspendArchive(ctx,args,env.COVE_HISTORY_SHA256)
+    if(!pages.length)return await store.unchanged(revision)?send(200,{added:0,accepted:[]}):conflict()
+    if(pages.length){
+     const before=action==='restore'?project(ctx):null
+     const after=project({...ctx,versions:[...versions,...pages]})
+     const next=new Map(after.ledger.rows.map(r=>[r.id,r]))
+     for(const row of before?.ledger.rows??[]){
+      const r=next.get(row.id)
+      if(!r||r.revision!==row.revision||r.amount!==row.amount||r.date!==row.date||
+        row.category!==null&&r.category!==row.category)return conflict()
+     }
+     if(after.coverage.audit.regressions)return conflict()
+    }
+    const receipt=await store.append(pages,versions,revision)
+    return receipt?send(200,receipt):conflict()
+   }catch{return invalid()}
+  }
   let records
   try{records=await prepare(ctx,action,args,isTool)}catch{return invalid()}
   if(!records?.length)return send(200,{added:0,accepted:[]})
@@ -56,6 +78,6 @@ export async function coveRequest(req,env,owner,path,origin,{readLedger,send,den
  if(req.method==='GET')return execute('view')
  let args
  try{args=await readBody(req,1500000)}catch{return invalid()}
- if(!['refresh','lineage','broker','source','report','experiment'].includes(args.action))return invalid()
+ if(!['restore','suspend-restore','refresh','lineage','broker','source','report','experiment'].includes(args.action))return invalid()
  return execute(args.action,args)
 }
