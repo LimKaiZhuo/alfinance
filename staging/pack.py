@@ -12,6 +12,8 @@ def package(key, texts, pin, known):
             require(sources.get(source['id'],source)==source,'statement conflict')
             sources[source['id']]=source
     current,covered=consolidate(list(sources.values()))
+    # The server needs both sections to verify a transferred balance.
+    current = [*current, *(old for old, successor in covered)]
     for source in current:
         if source['bank']=='UOB' and source['kind']=='deposit':
             require(source['account'] in known,'verify UOB deposit identity')
@@ -27,7 +29,7 @@ def package(key, texts, pin, known):
             else:
                 r['description']=re.sub(r'\d{4,}','',r['description']).strip() or 'Card posting'
     return dict(schema=1,issuer=token(key,'issuer',pin),snapshot=pin,statements=current,
-                excluded=sum(len(a['rows']) for a,b in covered))
+                excluded=0)
 
 def identity(folder):
     path=folder/'identity'
@@ -59,7 +61,9 @@ def create(folder,texts,output,claims=None):
     require(0<len(raw)<1500000 and (data.get('evidence') or data.get('statements')),'batch size')
     with open(folder/output,'xb',opener=lambda p,f:os.open(p,f,0o600)) as f:f.write(raw)
     if claims is not None:return len(data['evidence']),0,0
-    return len(data['statements']),sum(len(s['rows']) for s in data['statements']),data['excluded']
+    return (sum(not s.get('replacement') for s in data['statements']),
+            sum(len(s['rows']) for s in data['statements'] if not s.get('replacement')),
+            sum(len(s['rows']) for s in data['statements'] if s.get('replacement')))
 
 if __name__=='__main__':
     try:

@@ -58,3 +58,18 @@ test('Owner-verified history preserves codes and stable identity. No inferred ma
  copy.body.historicalDecisions[0].target=packet.rows[1].id
  assert.throws(()=>prepareLineage({...ctx,versions:[]},copy))
 })
+import {december} from '../tools/cove/ledger/manifest.mjs'
+test('Hosted path retains both source sections but counts exactly one cycle after reload',async t=>{
+ const {fetch,db,digest}=localSite(JSON.stringify(statementPacket()));t.after(()=>db.close())
+ const statements=Object.values(december()).map((s,i)=>({...s,id:id(i+1),account:id(i+10),
+  rows:s.rows.map((r,n)=>({...r,id:id(1000*(i+1)+n),ref:id(300+Math.floor(n/2))}))}))
+ const data={schema:1,issuer:id(9),snapshot:digest,statements,excluded:0}
+ const upload=(d,revision)=>fetch('/api/finance/import',d,revision)
+ assert.equal((await upload({...data,excluded:104,statements:statements.slice(0,1)})).status,400)
+ assert.equal((await upload({...data,statements:statements.slice(1)})).status,400)
+ assert.deepEqual(await (await upload(data)).json(),{added:2})
+ assert.deepEqual(await (await upload(data,'2:0')).json(),{added:0})
+ const read=await (await fetch('/api/finance')).json()
+ assert.equal(read.rows.filter(r=>r.kind==='card').length,104)
+ assert.equal(read.rows.filter(r=>r.kind==='historical').length,2)
+})

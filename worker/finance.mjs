@@ -23,7 +23,7 @@ async function finance(req,env,owner,path,origin) {
  const ledger=await readLedger(env,owner,origin)
  if(ledger instanceof Response)return ledger
  const {packet,digest,docs,history,issuer}=ledger,db=env.DB
- const current=projection(packet,docs,history)
+ const current=projection(packet,docs.filter(x=>!x.replacement),history)
  const revision=docs.length+':'+history.length
  if(read)return send(200,{...current,revision,digest})
  if(req.headers.get('x-snapshot-digest')!==digest||req.headers.get('x-finance-revision')!==revision)return conflict()
@@ -73,7 +73,7 @@ async function finance(req,env,owner,path,origin) {
     if(index.has(x.id))check(index.get(x.id)===text)
     else{check(x.type||!previousDigests.has(x.digest));added.push(x);index.set(x.id,text)}
    }
-   validate(packet,docs.concat(added))
+   validate(packet,docs.concat(added).filter(x=>!x.replacement))
    validateIntake({...ledger,versions},payload)
   }catch{return invalid()}
   if(!added.length)return send(200,{added:0})
