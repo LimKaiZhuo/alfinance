@@ -1,9 +1,8 @@
 """Fail-closed extraction of posted facts. Inputs stay local; errors contain no row text."""
 from __future__ import annotations
-import calendar, datetime as dt, hashlib, hmac, re, subprocess
-from collections import defaultdict
+import calendar, datetime as dt, hashlib, hmac, io, re, subprocess
+from collections import defaultdict, deque
 from decimal import Decimal
-from pathlib import Path
 
 class Check(ValueError): pass
 
@@ -105,7 +104,63 @@ def resolve(group,delta):
     require(states[delta] is not None,'ambiguous directions')
     return states[delta]
 
-def deposit_rows(key,lines,end,opening,closing,totals,bank):
+def _printed_directions(words):
+    # Recognise only the verified DBS layout, never infer a column by ordering.
+    headers = [w['top'] for w in words if w['text']=='Withdrawal' and 370<w['x1']<381
+               and any(t['text']=='Deposit' and abs(t['top']-w['top'])<2 and 470<t['x1']<481 for t in words)
+               and any(t['text']=='Date' and abs(t['top']-w['top'])<2 and t['x0']<55 for t in words)]
+    if not headers:return
+    top=min(headers)
+    for w in words:
+        if w['top']<=top or not re.fullmatch(MONEY,w['text']):continue
+        side=-1 if abs(w['x1']-371)<3 else 1 if abs(w['x1']-470)<3 else 0
+        if not side:continue
+        line=[t for t in words if abs(t['top']-w['top'])<=2]
+        stamp=' '.join(t['text'] for t in line if 40<t['x0']<95)
+        if not re.fullmatch(r'(?:\d{1,2} [A-Za-z]{3}|\d{2}/\d{2}/\d{4})',stamp):
+            if any(t['text']=='Total' for t in line):continue
+            raise Check('missing printed transaction date')
+        value=cents(w['text'])
+        if value:yield stamp,abs(value),side*(1 if value>0 else -1)
+
+def _align_columns(columns,end,batch,delta):
+    marks=[]
+    for date,_,value in batch:
+        require(columns,'missing printed movement')
+        printed,amount,sign=columns.popleft()
+        require(amount==value and dated(printed,end)==date,'printed sequence mismatch')
+        marks.append((amount,sign))
+    return resolve(marks,delta)
+
+def read_verified(raw,key):
+    """Read an original PDF in memory. Verified with pypdf 6.21.4 / pdfplumber 0.11.9.
+
+    Returns private parse() sections. Use the same preparation key throughout.
+    Only ambiguous DBS directions can trigger the geometry pass. Recheck the
+    whole document in sequence, including all running balances and totals.
+    """
+    require(isinstance(raw,bytes) and raw.startswith(b'%PDF-') and len(raw)<=16_000_000,'invalid PDF')
+    try:
+        from pypdf import PdfReader
+        reader=PdfReader(io.BytesIO(raw))
+        text='\n'.join(page.extract_text() for page in reader.pages)
+        require(0<len(text)<=4_000_000,'invalid PDF text')
+        try:return parse(text,key)
+        except Check as error:
+            if str(error)!='ambiguous directions' or 'DBS' not in text:raise
+        import pdfplumber
+        columns=deque()
+        with pdfplumber.open(io.BytesIO(raw)) as pdf:
+            for page in pdf.pages:
+                columns.extend(_printed_directions(page.extract_words()))
+        sections=_parse(text,key,columns)
+        require(not columns,'unused printed movements')
+        return sections
+    except Check:raise
+    except ImportError:raise Check('PDF reader unavailable') from None
+    except Exception:raise Check('unreadable PDF') from None
+
+def deposit_rows(key,lines,end,opening,closing,totals,bank,columns=None):
     events=[]
     for l in lines:
         pattern=r'^(\d\d/\d\d/\d{4}|\d{1,2} [A-Z][a-z]{2})\s+(.+)$'
@@ -126,17 +181,20 @@ def deposit_rows(key,lines,end,opening,closing,totals,bank):
         require(vals[0]>0,'invalid movement')
         batch.append((date,items,vals[0]))
         if len(vals)==2:
-            def hint(parts):
-                # DBS text only. Constrain ambiguous equal movements by explicit bank direction.
-                for part in parts:
-                    if re.match(r'^(?:INCOMING PAYNOW|.* FROM PAYLAH!)',part):return 1
-                    if re.match(r'^(?:OUTGOING PAYNOW|.* TO PAYLAH!)',part):return -1
-                return 0
-            group=[(a[2],0) for a in batch]
-            try:assignment=resolve(group,vals[1]-running)
-            except Check as e:
-                if str(e)!='ambiguous directions' or bank!='DBS':raise
-                assignment=resolve([(a[2],hint(a[1])) for a in batch],vals[1]-running)
+            if columns is not None:
+                assignment=_align_columns(columns,end,batch,vals[1]-running)
+            else:
+                def hint(parts):
+                    # DBS text only. Constrain ambiguous equal movements by explicit bank direction.
+                    for part in parts:
+                        if re.match(r'^(?:INCOMING PAYNOW|.* FROM PAYLAH!)',part):return 1
+                        if re.match(r'^(?:OUTGOING PAYNOW|.* TO PAYLAH!)',part):return -1
+                    return 0
+                group=[(a[2],0) for a in batch]
+                try:assignment=resolve(group,vals[1]-running)
+                except Check as e:
+                    if str(e)!='ambiguous directions' or bank!='DBS':raise
+                    assignment=resolve([(a[2],hint(a[1])) for a in batch],vals[1]-running)
             for (d,parts,_),amount in zip(batch,assignment):
                 desc=re.sub(r'\s+'+MONEY+r'(?:\s+'+MONEY+r')?$','',parts[0])
                 rows.append(row(key,d,amount,desc,parts))
@@ -145,7 +203,7 @@ def deposit_rows(key,lines,end,opening,closing,totals,bank):
     require(totals is None or [sum(-r['amount'] for r in rows if r['amount']<0)-reversal,sum(r['amount'] for r in rows if r['amount']>0)-reversal]==totals,'printed debit/credit mismatch')
     return rows
 
-def dbs(text,lines,key):
+def dbs(text,lines,key,columns=None):
     stamp=re.search(r'(?:Account Summary as at|ACCOUNT DETAILS \| As at) ('+DATE+r')',text,re.I)
     require(stamp,'missing consolidated statement date')
     end=day(stamp[1]);start=end.replace(day=1)
@@ -177,7 +235,7 @@ def dbs(text,lines,key):
             if not totals:
                 require(any('Supplementary Retirement Scheme Account Account No.' in x and acct in x for x in lines[:k]),'missing control pair')
                 require(not item[2] or (len(item[2])==1 and ' CONTRIBUTION ' in item[2][0]),'retirement controls')
-            entries=deposit_rows(key,item[2],end,item[0],item[1],totals or None,'DBS')
+            entries=deposit_rows(key,item[2],end,item[0],item[1],totals or None,'DBS',columns)
             out.append(source(key,'DBS','deposit',acct,cur,start,end,item[0],item[1],entries,text))
             del parts[acct,cur]
     require(out and opened is None and not parts,'incomplete statement sections')
@@ -247,6 +305,9 @@ def uob_card(text,lines,key):
                   {'replacement':bool(re.search('TRANSFERRED TO THE NEW CARD ACCOUNT|TRANSFERRED TO YOUR NEW CARD ACCOUNT',text))})]
 
 def parse(text,key):
+    return _parse(text,key,None)
+
+def _parse(text,key,columns):
     text=re.sub(r'(?<!\n)(Page \d+ of \d+)',r'\n\1',text.replace('\r','').replace('\f','\n'))
     lines=[' '.join(l.split()) for l in text.splitlines() if l.strip()]
     text='\n'.join(lines)
@@ -262,7 +323,7 @@ def parse(text,key):
     try:
         if card and 'UOB' in text:out=uob_card(text,lines,key)
         elif 'Statement of Account' in text and 'UOB' in text:out=uob_account(text,lines,key)
-        elif 'DBS' in text:out=dbs(text,lines,key)
+        elif 'DBS' in text:out=dbs(text,lines,key,columns)
         else:raise Check('unrecognised format')
         require(len(set(x['id'] for x in out))==len(out),'duplicate account section')
         return out
