@@ -13,5 +13,8 @@
     "test:ui": "python test/browser.py",
     "build": "node worker/build.mjs",
     "pretest": "node worker/build.mjs && node test/build-fixtures.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }
