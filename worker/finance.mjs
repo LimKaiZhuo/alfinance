@@ -1,10 +1,4 @@
-// All callers have passed the existing email and Site identity checks.
-async function finance(req,env,owner,path,origin) {
- const {projection,change,validate,check,shape}=financeModel()
- const read=req.method==='GET'
- if(!read&&!(req.method==='POST'&&req.headers.get('origin')===origin&&
-   req.headers.get('sec-fetch-site')==='same-origin'&&req.headers.get('content-type')==='application/json'))return denied()
- if(!(read&&path==='/api/finance'||!read&&['/api/finance/import','/api/finance/decision'].includes(path)))return missing()
+async function readLedger(env,owner,origin){
  const original=await personal(new Request(origin+'/api/personal'),env,owner,'/api/personal',origin)
  if(!original.ok)return original
  const {digest,packet}=await original.json()
@@ -13,8 +7,20 @@ async function finance(req,env,owner,path,origin) {
  const bind=(sql,...more)=>db.prepare(sql).bind(owner,digest,...more)
  const sources=(await bind('SELECT issuer,body FROM finance_sources WHERE owner_hash=? AND snapshot=? ORDER BY source_id').all()).results
  const docs=sources.map(x=>JSON.parse(x.body))
- check(sources.every(s=>s.issuer===sources[0].issuer))
+ financeModel().check(sources.every(s=>s.issuer===sources[0].issuer))
  const history=(await bind('SELECT body FROM finance_decisions WHERE owner_hash=? AND snapshot=? ORDER BY revision,target').all()).results.map(x=>JSON.parse(x.body))
+ return {packet,digest,docs,history,issuer:sources[0]?.issuer}
+}
+// All callers have passed the existing email and Site identity checks.
+async function finance(req,env,owner,path,origin) {
+ const {projection,change,validate,check,shape}=financeModel()
+ const read=req.method==='GET'
+ if(!read&&!(req.method==='POST'&&req.headers.get('origin')===origin&&
+   req.headers.get('sec-fetch-site')==='same-origin'&&req.headers.get('content-type')==='application/json'))return denied()
+ if(!(read&&path==='/api/finance'||!read&&['/api/finance/import','/api/finance/decision'].includes(path)))return missing()
+ const ledger=await readLedger(env,owner,origin)
+ if(ledger instanceof Response)return ledger
+ const {packet,digest,docs,history,issuer}=ledger,db=env.DB
  const current=projection(packet,docs,history)
  const revision=docs.length+':'+history.length
  if(read)return send(200,{...current,revision,digest})
@@ -51,7 +57,7 @@ async function finance(req,env,owner,path,origin) {
   try{
    shape(payload,'schema snapshot statements evidence excluded issuer')
    check(payload.snapshot===digest&&payload.schema===1&&('statements'in payload)!==('evidence'in payload))
-   check(typeof payload.issuer==='string'&&/^[0-9a-f]{32}$/.test(payload.issuer)&&(!sources.length||sources[0].issuer===payload.issuer))
+   check(typeof payload.issuer==='string'&&/^[0-9a-f]{32}$/.test(payload.issuer)&&(!issuer||issuer===payload.issuer))
    const previousDigests=new Set(docs.filter(d=>!d.type).map(d=>d.digest))
    const entries=payload.statements??payload.evidence
    check(Array.isArray(entries)&&entries.length>0&&entries.length<=2000)

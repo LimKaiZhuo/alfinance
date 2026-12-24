@@ -6,7 +6,7 @@ const sha=s=>createHash('sha256').update(s).digest('hex')
 export function localSite(text){
  const digest=sha(text),site='https://owner.example.invalid',db=new DatabaseSync(':memory:')
  const owner='simulated',email='owner@example.invalid',pin=sha('pilot-v1/'+owner)
- for(const f of ['0001_personal','0002_evidence','0003_finance'])db.exec(readFileSync('drizzle/'+f+'.sql','utf8'))
+ for(const f of ['0001_personal','0002_evidence','0003_finance','0004_cove'])db.exec(readFileSync('drizzle/'+f+'.sql','utf8'))
  db.prepare('INSERT INTO personal_imports VALUES(?,?,?,NULL)').run(pin,digest,'test')
  for(let n=0;n<text.length;n+=64000)
   db.prepare('INSERT INTO personal_chunks VALUES(?,?,?,?)').run(pin,digest,n/64000,text.slice(n,n+64000))

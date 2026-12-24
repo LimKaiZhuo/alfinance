@@ -1,6 +1,5 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {versionStore,revisionOf} from '../worker/versions.mjs'
 import {statementPacket} from './synthetic-packet.mjs'
 import {localSite} from './finance-site.mjs'
@@ -8,7 +7,6 @@ const record=(i,kind='report')=>({kind,artifact:'analysis-'+i,expected:0,
  requestId:'request-'+i,body:{period:'2026-01',title:'Synthetic analysis '+i}})
 function fixture(t){
  const {db,digest,env}=localSite(JSON.stringify(statementPacket()));t.after(()=>db.close())
- db.exec(readFileSync('drizzle/0004_cove.sql','utf8'))
  const create=owner=>versionStore(env.DB,owner??env.PILOT_OWNER_ID_HASH,digest)
  return {db,create,...create()}
 }
