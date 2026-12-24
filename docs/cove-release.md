@@ -1,6 +1,6 @@
 # Cove release contract
 
-Freeze the approved private visual reference outside Git. Use its 19 acceptance rows, four delivery gates and agreed source restrictions. Every row starts blocked. The lead keeps a private evidence record per candidate with reviewer, date, exact build digest, environment, assertion, observed result and recovery action. A mockup, a reachable host or a passing test count cannot establish an owner journey.
+Freeze the approved private visual reference outside Git. Use its 19 acceptance rows plus the approved Shopee extension, four delivery gates and agreed source restrictions. Every row starts blocked. The lead keeps a private evidence record per candidate with reviewer, date, exact build digest, environment, assertion, observed result and recovery action. A mockup, a reachable host or a passing test count cannot establish an owner journey.
 
 | ID | Positive evidence | Must fail or remain visibly held |
 |---|---|---|
@@ -23,6 +23,7 @@ Freeze the approved private visual reference outside Git. Use its 19 acceptance 
 | 17 | Compare approved reference to candidate renders at narrow and standard phone widths and desktop. | Missing artwork, broken controls, generic replacements or hidden exceptions |
 | 18 | Verify before/after owner grants, Git parity, archive and deployment receipt, reload and independent recovery. | Anonymous access, lost edits, absent signed-in or physical-device proof |
 | 19 | Scrub first, middle and final observations at 1W, 1M, 3M, 6M, YTD, 1Y, 5Y. Toggle gain and value. | Unsupported history selectable, mislabeled axes, stale comparison or obscured readout |
+| 20 | Open Shopee in defaults. Verify comparable month and prior year, confirmed orders, average order value, gross purchases, matched refunds, net and missing coverage. | Wallet or instalment double count, repeated receipt, guessed items or incomplete year treated as complete |
 
 ## Procedure
 

@@ -54,7 +54,7 @@ function coveredThrough(portfolio, start, windows) {
   return through
 }
 
-function period(p, marks, start, end) {
+function period(p, marks, start, end, ratios) {
   const mark = date => marks.get(date) ?? {
     date, value: null, reason: p.accounts.length ? 'missing-observation' : 'missing-accounts',
     observationIds: [],
@@ -107,6 +107,7 @@ function period(p, marks, start, end) {
   const capitalDays = reason ? null :
     BigInt(opening.value) * days + BigInt(day(end)) * net - weightedDates
   const returnReason = reason ?? (capitalDays <= 0n ? 'nonpositive-capital' : null)
+  ratios.push(returnReason ? null : [BigInt(gain) * days * 10000n, capitalDays])
   return {
     start, end, opening: opening.value, closing: closing.value, series,
     flowIds: transactions.map(t => t.flow.id), coverageIds: windows.map(w => w.id),
@@ -120,7 +121,10 @@ function period(p, marks, start, end) {
 export function performance(portfolio, { range, asOf = portfolio.asOf } = {}) {
   check(day(asOf) <= day(portfolio.asOf), 'performance date')
   const marks = marksFor(portfolio)
-  const [current, prior] = intervals(range, asOf).map(dates => period(portfolio, marks, ...dates))
+  const ratios = []
+  const [current, prior] = intervals(range, asOf).map(([start,end]) => period(portfolio, marks, start, end, ratios))
+  // Compare the exact ratios. Subtracting two rounded labels can add a basis point.
+  const [a,b] = ratios
   const reason = current.reason ?? prior.reason
   const returnReason = current.returnReason ?? prior.returnReason
   return freeze({
@@ -128,7 +132,7 @@ export function performance(portfolio, { range, asOf = portfolio.asOf } = {}) {
     range, current, prior,
     comparison: {
       gainDelta: reason ? null : sum([current.gain, -prior.gain]), reason,
-      returnDeltaBps: returnReason ? null : sum([current.returnBps, -prior.returnBps]), returnReason,
+      returnDeltaBps: returnReason ? null : rounded(a[0]*b[1]-b[0]*a[1], a[1]*b[1]), returnReason,
     },
   })
 }
