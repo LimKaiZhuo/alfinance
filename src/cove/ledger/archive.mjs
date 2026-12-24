@@ -75,8 +75,11 @@ export function restoreArchive(state,rows,statements,provenance){
    check(Array.isArray(item)&&item.length===9)
    const [id,date,amount,purchase,...decision]=item
    reserve(ids,id)
+   // Verified refund credits may reference an older purchase. The posting
+   // still has to fall in this cycle. Reconciliation holds an unlinked credit.
+   const credit=amount>0&&decision[1]==='refund'&&decision[2]==='accepted'
    check(day(date)&&date<=c.end&&(!prior||date>prior.end)&&dayGap(c.end,date)<=45&&day(purchase)&&
-    dayGap(date,purchase)>=-1&&dayGap(date,purchase)<=120&&integer(amount)&&amount!==0,'archive-posting')
+    dayGap(date,purchase)>=-1&&(dayGap(date,purchase)<=120||credit)&&integer(amount)&&amount!==0,'archive-posting')
    if(amount>0)credits+=amount
    else debits-=amount
    const row={id,date,purchase,amount,account:c.account,bank:'UOB',currency:'SGD',kind:'historical',

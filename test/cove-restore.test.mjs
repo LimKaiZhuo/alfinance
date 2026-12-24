@@ -98,3 +98,23 @@ test('A gap never excuses a changed opening balance',()=>{
  const next={...cycle,id:'two',opening:1,closing:1,start:'2026-01-05',end:'2026-01-07',digest:'b'.repeat(64)}
  assert.deepEqual(planImport(current,{...current,statements:[cycle,next]}).holds,['balance-discontinuity'])
 })
+
+test('Older purchase dates require a verified refund credit and never reduce spend without a link',async t=>{
+ const delayed=a=>{a.cards[0].rows[0][3]='2025-07-01'}
+ const credit=a=>{
+  delayed(a)
+  const c=a.cards[0]
+  c.closing=c.credits=c.rows[0][2]=1
+  c.debits=0
+ }
+ for(const edit of [delayed,credit,a=>{delayed(a);a.cards[0].rows[0][5]='refund'}]){
+  const s=await session(t,edit)
+  assert.equal((await s.restore()).status,400)
+ }
+ const s=await session(t,a=>{credit(a);a.cards[0].rows[0][5]='refund'})
+ assert.equal((await s.restore()).status,200)
+ const row=(await s.read()).reconciliation.rows.find(r=>r.id===id(7))
+ assert.equal(row.spendMinor,null)
+ assert.equal(row.legacy.flow,'refund')
+ assert.ok(row.flags.includes('unlinked-refund'))
+})

@@ -48,6 +48,9 @@ def project_verified(db, packet, snapshot, issuer, seed, maps):
        AND e.row_state='transaction' AND e.extraction_status='passed' AND t.extraction_status='passed'
        AND t.currency='SGD' AND e.raw_currency=t.currency AND t.amount_minor=e.raw_amount_minor
        AND t.direction=e.raw_direction AND t.transaction_date=e.raw_transaction_date
+       AND (s.account_type='bank' OR (t.posting_date=e.raw_posting_date
+         AND t.foreign_amount_minor IS e.raw_foreign_amount_minor
+         AND t.foreign_currency IS e.raw_foreign_currency))
      ORDER BY s.period_end,s.id,e.row_index"""
     reviewed = set()
     for tid, ref, linked, source in db.execute("""
