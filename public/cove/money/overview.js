@@ -96,7 +96,10 @@ export function overview(root,ui,data,month,period,filters,inspect,show,details)
    button('See purchases',()=>inspect('Purchases',purchases)))
   ui.sheet('Classification',box)
  }
- const title=el('div','cv-facts',el('div','cv-between',el('span','cv-kicker',period<ui.state.asOf.slice(0,7)?'Past period':'This month'),filters),
+ const present=new Set(bank.map(s=>s.bank+s.kind))
+ for(const account of archive)present.add(account.bank+'deposit')
+ const gapsLabel=present.size+' of 4 source types'
+ const title=el('div','cv-facts',el('div','cv-between',button('Sources '+present.size+'/4 ›',sources,'cv-kicker cv-sources'),filters),
   button(el('span','',String(confirmed.length),el('em','',' of '),String(purchases.length)+' classified ›'),counts,'cv-score'),
   button(month.length+' postings · '+purchases.length+' purchases · '+(month.length-purchases.length)+' other  ›',details,'cv-breakout'))
  const flow=el('section','cv-map',el('div','cv-between',
@@ -104,9 +107,6 @@ export function overview(root,ui,data,month,period,filters,inspect,show,details)
   button(el('span','',el('small','','Lane 2'),'Primary match ›'),counts,'cv-side')),
   bands(purchases,inspect),note('One path per purchase. Tap a match to see why.'))
  const footer=el('div','cv-bottom')
- const present=new Set(bank.map(s=>s.bank+s.kind))
- for(const account of archive)present.add(account.bank+'deposit')
- const gapsLabel=present.size+' of 4 source types'
  footer.append(button(row(gapsLabel,'›',bank.length+' statements · '+archive.length+' archive accounts'),sources,'cv-link'))
  if(review.length){
   const a=review[0]

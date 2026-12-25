@@ -110,7 +110,10 @@ for(const width of (process.env.WIDTHS||'320,390,768,1440').split(',').map(Numbe
  }
  try{
   await p.goto(site+'/');await L('.cv-hero').waitFor();await shot('home')
+  assert.match(await L('.cv-line').filter({hasText:'Personal spending'}).innerText(),/Partial/)
   await go('money');await shot('money')
+  assert.match(await L('.cv-sources').innerText(),/Sources 2\/4/i)
+  await click(L('.cv-sources'));await L('dialog[open]').waitFor();await p.keyboard.press('Escape')
   await click(L('.cv-score'));await L('dialog[open]').waitFor();await p.keyboard.press('Escape')
   await click(L('.cv-node').filter({hasText:'Receipt'}));await L('dialog[open] .cv-entries button').first().click()
   assert.doesNotMatch(await L('dialog[open]').innerText(),/unclassified/i)
@@ -121,6 +124,9 @@ for(const width of (process.env.WIDTHS||'320,390,768,1440').split(',').map(Numbe
   for(const [name,text] of [['spending','Spending over time'],['shopee','Shopee spending'],['gain','Investment gains'],['allocation','Holdings & allocation'],['month','This month'],['quarter','Quarterly review'],['trip','Weekend trip'],['flags','Things to check']]){
    if(name==='gain'||name==='month')await click(L('.cr-segments button').filter({hasText:name==='gain'?'Investments':'Finance'}))
    await click(L('.cr-card').filter({hasText:text}).first());await shot(name)
+   if(name==='spending'){
+    assert.equal(await L('.cr-comparison:disabled').evaluate(el=>getComputedStyle(el).opacity),'1')
+   }
    if(name==='allocation'){
     assert.ok(await L('.cr-category summary').first().evaluate(s=>s.querySelector('meter').getBoundingClientRect().top>s.querySelector('.cr-row').getBoundingClientRect().bottom))
     await click(L('.cr-category summary').first())
@@ -157,6 +163,10 @@ for(const width of (process.env.WIDTHS||'320,390,768,1440').split(',').map(Numbe
      await click(toggle('Gain'))
     }
     const selected=await L('.cr-ranges button[aria-pressed=true]').textContent()
+    await click(L('.cr-holdings'))
+    await L('.cr-category summary').first().waitFor()
+    await p.goBack();await L('.cr-ranges').waitFor()
+    assert.equal(await L('.cr-ranges button[aria-pressed=true]').textContent(),selected)
     await p.reload();await L('.cr-ranges').waitFor()
     assert.equal(await L('.cr-ranges button[aria-pressed=true]').textContent(),selected)
     await p.goBack();await L('.cr-card').first().waitFor()

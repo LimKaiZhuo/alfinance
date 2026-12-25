@@ -68,9 +68,9 @@ export function mountReports(root, context) {
   function remember(push=false){
     context.rememberReport?.({filter,id:active?.id,version:active?.version,range,scroll:previousScroll},push)
   }
-  function open(report) {
-    const push=!!report&&!active
-    if(push){
+  function open(report, drill=false) {
+    const push=!!report&&(!active||drill)
+    if(push&&!drill){
       if(!creating)previousScroll=window.scrollY
       remember()
     }
@@ -345,6 +345,11 @@ export function mountReports(root, context) {
     if (purchases) page.append(purchaseSummary(purchases, format), purchaseDetails(purchases, format))
     else if (active.kind === 'categories') page.append(breakdown(current.entries, format, true))
     else if (finance) page.append(breakdown(current.entries, format))
+    if (portfolio && active.cadence === 'monthly') {
+      const holdings = [...groups.values()].flat().find(r => r.cadence === 'monthly' && r.kind === 'allocation' &&
+        r.end === active.end && r.revision === active.revision && r.currency === active.currency)
+      if (holdings) page.append(button('Holdings & targets ›', () => open(holdings, true), 'cr-back cr-holdings'))
+    }
     if (perf) page.append(method(perf, format))
     page.append(disclosure('Coverage & comparison', hint(sectionName(active.scope) + ' · Source revision ' + active.revision),
       hint('Prior · ' + periodText(dates.previousStart, dates.previousEnd) + (previous.reason ? ' · ' + previous.reason : '')),

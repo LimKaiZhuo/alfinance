@@ -1,6 +1,7 @@
 import {button, el, note, list, svg, singleOwner, dateText, chevron, money} from './view.js'
 import {mountInvest, brokerGaps, brokerRows} from '../invest/index.js'
 import {mountMoney} from '../money/index.js'
+import {project} from '../reports/model.js'
 import {moneyData} from '../money/model.js'
 
 const sections = {
@@ -68,10 +69,20 @@ function home(root,ui) {
   function report(domain,kind,title,description) {
     const latest = monthly.filter(r => r.kind === kind).sort((a,b) => b.version-a.version)[0]
     const end = dateText(latest?.end)
-    const amount = kind === 'value' && latest && latest.end === portfolio?.asOf &&
+    let amount = kind === 'value' && latest && latest.end === portfolio?.asOf &&
       latest.currency === portfolio.currency && latest.revision === (state.sourceRevision ?? state.revision)
         ? money(portfolio.total,portfolio.currency) : null
-    line(reports,title,end ? 'Through '+end : description,() => go('reports',{domain,kind}),null,amount)
+    let caption = end ? 'Through '+end : description
+    if (kind === 'spending' && latest) {
+      try {
+        const {current,reason} = project(state,latest)
+        const stale = latest.revision !== (state.sourceRevision ?? state.revision)
+        if (stale || reason || current.reason) {
+          caption = (stale ? 'Older version' : reason ? 'Unavailable' : 'Partial')+' · '+caption
+        } else if (Number.isSafeInteger(current.minor)) amount = money(current.minor,latest.currency)
+      } catch { caption = 'Unavailable · '+caption }
+    }
+    line(reports,title,caption,() => go('reports',{domain,kind}),null,amount)
   }
   report('finance','spending','Personal spending','Spending over time')
   report('investments','value','Portfolio value','Investment history')

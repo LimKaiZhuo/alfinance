@@ -115,6 +115,7 @@
   width:100%; font-size:13px; min-height:46px; font-weight:400; padding:0; border-radius:0; color:#894321;
   border-bottom:1px solid var(--cr-line); background:transparent;
 }
+.cove-reports button.cr-comparison:disabled { opacity:1 }
 .cove-reports .cr-comparison span:before { content:''; display:inline-block; width:17px; border-top:2px dashed; margin:0 6px 3px 0 }
 .cove-reports .cr-comparison strong { text-align:right; font-weight:600 }
 .cove-reports .cr-comparison[aria-pressed=true] strong:after { content:' ◉' }
