@@ -24,7 +24,9 @@ def audit(statements):
     eligibleIds and quarantinedIds partition *all* sections for intact replay.
     A gap alone prevents claims of continuous coverage. Overlap or nonzero
     deltaMinor (next opening minus prior closing in native units) holds the
-    account and any linked replacement accounts. A difference across a gap
+    account, every account sharing a source digest, and linked replacements.
+    The closure prevents partial PDF imports that would block later replay.
+    A difference across a gap
     is unexplained net change, not evidence of a specific missing posting.
 
     Duplicate IDs, corrupt internal totals or ambiguous replacements stop the
@@ -74,8 +76,17 @@ def audit(statements):
                                openingMinor=b['opening'], deltaMinor=delta, gap=gap, overlap=overlap,
                                reason='overlap' if overlap else 'balance-discontinuity' if delta else 'gap'))
 
-    # Never orphan either side of replacement evidence during private replay.
+    # Distinguish a broken account from siblings blocked only by source integrity.
+    direct = set(held)
     links = defaultdict(set)
+    first_account = {}
+    for s in statements:
+        digest = s.get('digest')
+        if digest:
+            a = s['account']
+            b = first_account.setdefault(digest, a)
+            links[a].add(b)
+            links[b].add(a)
     for old, new in covered:
         links[old['account']].add(new['account'])
         links[new['account']].add(old['account'])
@@ -86,13 +97,16 @@ def audit(statements):
             held.add(other)
     for item in accounts + issues:
         item['quarantined'] = item['account'] in held
+        item['linkedHold'] = item['account'] in held - direct
     quarantine = {s['id'] for s in statements if s['account'] in held}
     postings = sum(len(s['rows']) for s in active)
     excluded = sum(len(s['rows']) for s, _ in covered)
     held_rows = sum(len(s['rows']) for s in active if s['account'] in held)
+    direct_rows = sum(len(s['rows']) for s in active if s['account'] in direct)
     counts = dict(sections=len(statements), activeSections=len(active), postings=postings,
                   suppressed=excluded, accounts=len(accounts), gaps=gaps, discontinuities=discontinuities,
                   overlaps=overlaps, quarantinedAccounts=len(held), quarantinedSections=len(quarantine),
+                  directHoldPostings=direct_rows, linkedHoldPostings=held_rows-direct_rows,
                   quarantinedPostings=held_rows, eligiblePostings=postings-held_rows)
     replacements = [dict(original=a['id'], successor=b['id']) for a, b in covered]
     return dict(counts=counts, accounts=accounts, issues=issues, quarantinedAccounts=sorted(held),

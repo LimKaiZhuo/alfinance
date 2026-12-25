@@ -17,6 +17,26 @@ def cycle(name, start, end, opening, amount, account='test', **extra):
 
 
 class AuditTests(unittest.TestCase):
+    def test_shared_document_holds_transitive_siblings_without_inventing_deltas(self):
+        a = cycle('a', '2000-01-01', '2000-01-31', 900, 100, 'first', digest='a'*64)
+        b = cycle('b', '2000-02-01', '2000-02-29', 990, 10, 'first', digest='b'*64)
+        c = cycle('c', '2000-01-01', '2000-01-31', 50, 10, 'second', digest='a'*64)
+        d = cycle('d', '2000-03-01', '2000-03-31', 60, 10, 'second', digest='c'*64)
+        e = cycle('e', '2000-03-01', '2000-03-31', 0, 20, 'third', digest='c'*64)
+        f = cycle('f', '2000-03-01', '2000-03-31', 0, 20, 'independent', digest='d'*64)
+        result = audit([a,b,c,d,e,f])
+        self.assertEqual(result, audit([f,e,d,c,b,a]))
+        self.assertEqual(result['eligibleIds'], ['f'])
+        self.assertEqual(result['quarantinedIds'], ['a','b','c','d','e'])
+        self.assertEqual(result['counts']['directHoldPostings'], 2)
+        self.assertEqual(result['counts']['linkedHoldPostings'], 3)
+        self.assertEqual(result['counts']['discontinuities'], 1)
+        self.assertEqual(result['counts']['gaps'], 1)
+        self.assertEqual({a['account'] for a in result['accounts'] if a['linkedHold']},
+                         {'second', 'third'})
+        fixed = dict(b, opening=1000, closing=1010)
+        self.assertFalse(audit([a,fixed,c,d,e,f])['quarantinedIds'])
+
     def test_discontinuity_holds_all_rows_and_reports_materiality(self):
         sections = [
             cycle('b', '2000-02-01', '2000-02-29', 950, 40),

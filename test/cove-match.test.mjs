@@ -19,6 +19,20 @@ const decision = (target, fields = {}) => ({ownerId, target, revision: 1, source
 const run = (rows, evidence = [], decisions = [], mappings = []) =>
   reconcile({ledger: {rows, ownerId, revision: 8}, evidence, decisions, mappings})
 const row = (result, id) => result.rows.find(r => r.id === id)
+test('two payments in one mail thread stay distinct by reference and fact on replay', () => {
+  const ids = ['left', 'right']
+  const rows = ids.map(id => posting(id, -1200, {reference: 'ref-' + id}))
+  const receipts = ids.map(id => proof('mail-' + id, 'email', {
+    sourceRef: 'one-thread', sourceFactId: 'fact-' + id, reference: 'ref-' + id
+  }))
+  const result = run(rows, receipts)
+  assert.deepEqual(run(rows, receipts.toReversed()), result)
+  assert.equal(result.rows.length, 2)
+  for (const id of ids) assert.equal(row(result,id).primaryEvidenceId, 'mail-' + id)
+  assert.equal(result.rows.reduce((n,r) => n+r.spendMinor,0), 2400)
+  assert.throws(() => run(rows, [...receipts,{...receipts[0],id:'alias'}]), TypeError)
+  assert.ok(run(rows, receipts.map(x => ({...x,reference:null}))).rows.every(r => !r.primaryEvidenceId))
+})
 const bill = proof('bill', 'tabby', {paidBy: 'me', shareMinor: 400})
 const received = (id, amount, fields) => posting(id, amount, {kind: 'deposit', accountId: 'account-b',
   reference: id, signals: ['paynow'], ...fields})
